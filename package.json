@@ -33,5 +33,6 @@
       "perMachine": false,
       "runAfterFinish": true
     }
-  }
+  },
+  "author": "Movie Share"
 }
