@@ -7,14 +7,18 @@ let S = { urls: [], files: [] };
 
 function render(s) {
   S = s;
-  if (s.qr) $('qr').src = s.qr;
   const sel = $('urlsel'), cur = sel.value;
-  sel.innerHTML = s.urls.map((u) => `<option>${esc(u)}</option>`).join('') || '<option>No network — connect to Wi-Fi</option>';
-  if (s.urls.includes(cur)) sel.value = cur;
+  const grp = (label, l) => l.length ? `<optgroup label="${label}">${l.map((u) => `<option>${esc(u)}</option>`).join('')}</optgroup>` : '';
+  sel.innerHTML = grp('Basic (HTTP) — works instantly', s.urls) + grp('Secure (HTTPS) — lets phone install the app', s.secureUrls || [])
+    || '<option>No network — connect to Wi-Fi</option>';
+  if ([...s.urls, ...(s.secureUrls || [])].includes(cur)) sel.value = cur;
+  updateQr();
   $('dir').textContent = s.receiveDir;
   drawFiles();
   drawLib();
 }
+
+function updateQr() { const u = $('urlsel').value; if (u.startsWith('http')) api.qr(u).then((d) => ($('qr').src = d)); }
 
 function drawLib() {
   const q = $('lsearch').value.toLowerCase();
@@ -60,6 +64,7 @@ function toast(msg, opts = {}) {
 
 $('add').onclick = async () => render(await api.addFiles());
 $('recv').onclick = () => api.openReceived();
+$('urlsel').onchange = updateQr;
 $('copy').onclick = () => { navigator.clipboard.writeText($('urlsel').value); toast('Link copied'); };
 $('pc').onclick = () => { const v = $('v'); v.pause(); v.removeAttribute('src'); v.load(); $('player').classList.remove('on'); };
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('pc').click(); });

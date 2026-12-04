@@ -1,5 +1,6 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 contextBridge.exposeInMainWorld('api', {
+  qr: (u) => ipcRenderer.invoke('qr', u),
   state: () => ipcRenderer.invoke('state'),
   addFiles: () => ipcRenderer.invoke('add-files'),
   addDropped: (files) => ipcRenderer.invoke('add-dropped', [...files].map((f) => webUtils.getPathForFile(f))),

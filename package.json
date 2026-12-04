@@ -8,6 +8,7 @@
     "dist": "electron-builder --win nsis portable"
   },
   "dependencies": {
+    "node-forge": "^1.4.4",
     "qrcode": "^1.5.4"
   },
   "devDependencies": {
@@ -17,8 +18,19 @@
   "build": {
     "appId": "com.movieshare.app",
     "productName": "Movie Share",
-    "files": ["src/**/*", "package.json"],
-    "win": { "target": ["nsis", "portable"] },
-    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true }
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
   }
 }

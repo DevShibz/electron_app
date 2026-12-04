@@ -100,6 +100,7 @@ function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp
 function enc(s){return encodeURIComponent(s)}
 function toast(m){var t=$('toast');t.textContent=m;t.className='on';clearTimeout(t._h);t._h=setTimeout(function(){t.className=''},2600)}
 function icon(n){return /\.(mp4|mkv|avi|mov|m4v|webm)$/i.test(n)?'🎞️':/\.(mp3|m4a|wav)$/i.test(n)?'🎵':/\.(jpg|jpeg|png|heic)$/i.test(n)?'🖼️':/\.(srt|vtt)$/i.test(n)?'💬':'📄'}
+var HTTPS_PORT='__HTTPS_PORT__';
 var UA=navigator.userAgent,IOS=/iPhone|iPad|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),AND=/Android/i.test(UA);
 function abs(p){return new URL(p,location.href).href}
 
@@ -217,7 +218,25 @@ if(!standalone){$('inst').hidden=false}
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();dip=e});
 $('inst').onclick=function(){
   if(dip){dip.prompt();dip=null;return}
-  alert(IOS?'To install: tap the Share button in Safari, then “Add to Home Screen”.':'To install: open the browser menu (⋮) and tap “Install app” or “Add to Home screen”.')};
+  var secure=location.protocol==='https:';
+  var sec='https://'+location.hostname+':'+HTTPS_PORT+location.pathname;
+  var h='<h4>Install Movie Share</h4>';
+  if(secure){
+    h+='<div class="size">'+(IOS?'Tap Share → “Add to Home Screen”.':'Open the browser menu (⋮) → “Install app” / “Add to Home screen”.')+'</div>'
+     +'<div class="size" style="margin-top:10px">If it says “not secure”, install the certificate first (steps below).</div>';
+  }else{
+    h+='<div class="size">Browsers only allow installing apps over a secure link. One-time setup:</div>';
+  }
+  if(HTTPS_PORT!=='0'){
+    h+='<div class="size" style="margin-top:12px;line-height:1.6"><b>1.</b> <a href="ca.crt" style="color:var(--blue);font-weight:600">Download certificate</a><br>'
+     +(IOS?'<b>2.</b> Tap Allow → Settings → <i>Profile Downloaded</i> → Install.<br><b>3.</b> Settings → General → About → <i>Certificate Trust Settings</i> → turn ON “Movie Share Local CA”.<br>'
+          :'<b>2.</b> Settings → Security → Encryption &amp; credentials → Install a certificate → <i>CA certificate</i> → pick the downloaded file.<br>')
+     +'<b>'+(IOS?'4':'3')+'.</b> Open the secure link and install:</div>'
+     +(secure?'':'<a class="opt btn" style="margin-top:8px;display:flex;width:100%" href="'+sec+'">🔒 Open secure link</a>');
+  }else h+='<div class="size" style="margin-top:12px">Secure mode isn\'t available on this PC. Use Share/⋮ → Add to Home screen.</div>';
+  h+='<button class="opt" id="ic" style="justify-content:center;margin-top:12px">Close</button>';
+  $('sheet').innerHTML=h;$('sheetbg').style.display='block';requestAnimationFrame(function(){$('sheet').className='on'});
+  $('ic').onclick=closeSheet};
 window.addEventListener('appinstalled',function(){$('inst').hidden=true;toast('Installed ✓')});
 if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('sw.js').catch(function(){});
 

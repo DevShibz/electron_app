@@ -1,4 +1,5 @@
 const http = require('http');
+const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -60,6 +61,8 @@ class ShareServer {
     this.receiveDir = receiveDir;
     this.onEvent = onEvent || (() => {});
     this.token = token || crypto.randomBytes(6).toString('hex');
+    this.httpsPort = 0;
+    this.caPem = null;
     this.subMap = new Map(); // id -> absolute path of a subtitle file
     this.server = null;
     this.port = 0;
@@ -140,6 +143,26 @@ class ShareServer {
   removeFile(id) { this.files.delete(id); }
   list() { return [...this.files.values()].map(({ id, name, size, subs }) => ({ id, name, size, subs })); }
 
+  secureUrls() {
+    return this.httpsPort ? lanAddresses().map((ip) => `https://${ip}:${this.httpsPort}/${this.token}/`) : [];
+  }
+
+  // HTTPS listener (same handler) so browsers allow "Install app" / service worker
+  startHttps(tls, port = 8443) {
+    return new Promise((resolve) => {
+      this.caPem = tls.ca;
+      this.httpsServer = https.createServer({ key: tls.key, cert: tls.cert }, (req, res) => this.handle(req, res));
+      this.httpsServer.requestTimeout = 0; this.httpsServer.timeout = 0;
+      this.httpsServer.on('connection', (sock) => sock.setNoDelay(true));
+      let tries = 0;
+      const listen = (p) => {
+        this.httpsServer.once('error', (e) => { if (e.code === 'EADDRINUSE' && tries++ < 20) listen(p + 1); else resolve(0); });
+        this.httpsServer.listen(p, '0.0.0.0', () => { this.httpsPort = this.httpsServer.address().port; resolve(this.httpsPort); });
+      };
+      listen(port);
+    });
+  }
+
   urls() {
     return lanAddresses().map((ip) => `http://${ip}:${this.port}/${this.token}/`);
   }
@@ -165,7 +188,7 @@ class ShareServer {
     });
   }
 
-  stop() { clearInterval(this.timer); return new Promise((r) => this.server ? this.server.close(() => r()) : r()); }
+  stop() { clearInterval(this.timer); if (this.httpsServer) this.httpsServer.close(); return new Promise((r) => this.server ? this.server.close(() => r()) : r()); }
 
   handle(req, res) {
     const url = new URL(req.url, 'http://x');
@@ -176,7 +199,7 @@ class ShareServer {
 
     if (req.method === 'GET' && route === '') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      return res.end(PHONE_PAGE);
+      return res.end(PHONE_PAGE.replace('__HTTPS_PORT__', String(this.httpsPort)));
     }
     if (req.method === 'GET' && route === 'api') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -207,6 +230,10 @@ class ShareServer {
     if (req.method === 'GET' && /^(icon-192|icon-512|apple-touch-icon)\.png$/.test(route)) {
       res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'max-age=86400' });
       return fs.createReadStream(path.join(__dirname, 'assets', route)).pipe(res);
+    }
+    if (req.method === 'GET' && route === 'ca.crt' && this.caPem) {
+      res.writeHead(200, { 'Content-Type': 'application/x-x509-ca-cert', 'Content-Disposition': 'attachment; filename="MovieShare-CA.crt"' });
+      return res.end(this.caPem);
     }
     if (req.method === 'GET' && route === 'ping') { res.writeHead(204); return res.end(); }
     if (req.method === 'GET' && route === 'library') {

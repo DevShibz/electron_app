@@ -1,7 +1,8 @@
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const path = require('path');
 const QRCode = require('qrcode');
-const { ShareServer } = require('./server');
+const { ShareServer, lanAddresses } = require('./server');
+const { ensureCerts } = require('./certs');
 
 const fs = require('fs');
 let win, share;
@@ -28,15 +29,18 @@ async function createWindow() {
   const cfg = readCfg();
   share.setLibrary(cfg.libraryDir || app.getPath('videos'));
   await share.start(8080);
+  try { await share.startHttps(ensureCerts(path.join(app.getPath('userData'), 'certs'), lanAddresses()), 8443); }
+  catch (e) { console.error('HTTPS disabled:', e.message); }
 }
 
 async function state() {
   const urls = share.urls();
   const qr = urls[0] ? await QRCode.toDataURL(urls[0], { width: 260, margin: 1 }) : null;
-  return { local: `http://127.0.0.1:${share.port}/${share.token}/`, urls, qr, files: share.list(), receiveDir: share.receiveDir, libraryDir: share.libDir, library: share.libraryList() };
+  return { secureUrls: share.secureUrls(), local: `http://127.0.0.1:${share.port}/${share.token}/`, urls, qr, files: share.list(), receiveDir: share.receiveDir, libraryDir: share.libDir, library: share.libraryList() };
 }
 
 ipcMain.handle('state', state);
+ipcMain.handle('qr', (_e, url) => QRCode.toDataURL(url, { width: 260, margin: 1 }));
 ipcMain.handle('pick-library', async () => {
   const r = await dialog.showOpenDialog(win, { properties: ['openDirectory'], defaultPath: share.libDir || undefined });
   if (!r.canceled && r.filePaths[0]) { share.setLibrary(r.filePaths[0]); saveCfg({ ...readCfg(), libraryDir: r.filePaths[0] }); }
