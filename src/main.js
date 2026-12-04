@@ -2,7 +2,6 @@ const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const path = require('path');
 const QRCode = require('qrcode');
 const { ShareServer, lanAddresses } = require('./server');
-const { ensureCerts } = require('./certs');
 
 const fs = require('fs');
 let win, share;
@@ -29,7 +28,7 @@ async function createWindow() {
   const cfg = readCfg();
   share.setLibrary(cfg.libraryDir || app.getPath('videos'));
   await share.start(8080);
-  try { await share.startHttps(ensureCerts(path.join(app.getPath('userData'), 'certs'), lanAddresses()), 8443); }
+  try { const { ensureCerts } = require('./certs'); await share.startHttps(ensureCerts(path.join(app.getPath('userData'), 'certs'), lanAddresses()), 8443); }
   catch (e) { console.error('HTTPS disabled:', e.message); }
 }
 
