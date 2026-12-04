@@ -26,7 +26,8 @@
       "target": [
         "nsis"
       ],
-      "icon": "src/assets/icon-512.png"
+      "icon": "src/assets/icon-512.png",
+      "signAndEditExecutable": false
     },
     "nsis": {
       "oneClick": true,
