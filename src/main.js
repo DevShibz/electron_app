@@ -17,7 +17,10 @@ async function createWindow() {
   });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 
+  const cfg0 = readCfg();
+  if (!cfg0.token) { cfg0.token = require('crypto').randomBytes(6).toString('hex'); saveCfg(cfg0); }
   share = new ShareServer({
+    token: cfg0.token,
     receiveDir: path.join(app.getPath('downloads'), 'MovieShare'),
     onEvent: (e) => win && !win.isDestroyed() && win.webContents.send('transfer', e)
   });

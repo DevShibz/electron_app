@@ -1,0 +1,254 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Movie Share">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Movie Share</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--bg:#0f1115;--card:#1a1d24;--line:#262b36;--tx:#eef0f5;--mut:#8a93a3;--blue:#3b82f6;--green:#10b981;--red:#ef4444}
+@media (prefers-color-scheme:light){:root{--bg:#f4f5f8;--card:#fff;--line:#e3e5ea;--tx:#111;--mut:#667085}}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--tx);
+ padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.wrap{max-width:760px;margin:0 auto}
+header{position:sticky;top:0;z-index:5;background:var(--card);padding:max(12px,env(safe-area-inset-top)) 16px 0;box-shadow:0 1px 0 var(--line)}
+.top{display:flex;align-items:center;justify-content:space-between;font-size:clamp(18px,5vw,22px);font-weight:700;gap:8px}
+.tr{display:flex;align-items:center;gap:6px;font-size:12px}
+.dot{font-size:12px;font-weight:500;color:var(--green)}.dot.off{color:var(--red)}
+.sm{background:var(--blue);color:#fff;border:0;border-radius:8px;padding:7px 11px;font-size:13px;font-weight:600}.sm.spin{opacity:.6}
+.tabs{display:flex;margin-top:8px}
+.tab{flex:1;text-align:center;padding:12px 0;font-size:15px;font-weight:600;color:var(--mut);border-bottom:3px solid transparent;cursor:pointer}
+.tab.on{color:var(--blue);border-color:var(--blue)}
+.pane{display:none;padding:14px 16px 40px}.pane.on{display:block}
+input.s{width:100%;padding:12px 14px;font-size:16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--tx);margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.ico{width:46px;height:46px;border-radius:10px;background:#3b82f622;display:grid;place-items:center;font-size:24px;flex:none}
+.name{flex:1 1 150px;min-width:0;word-break:break-word;font-size:15px;font-weight:500}
+.size{color:var(--mut);font-size:13px;margin-top:2px;font-weight:400}
+.cc{display:inline-block;font-size:10px;font-weight:700;border:1px solid var(--mut);border-radius:4px;padding:0 4px;margin-left:6px}
+.acts{display:flex;gap:8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:72px;padding:0 16px;border:0;border-radius:10px;background:var(--blue);color:#fff;font-size:15px;font-weight:600;text-decoration:none;cursor:pointer}
+.btn.g{background:var(--green)}.btn.x{background:#7f8796;min-width:44px;padding:0 10px}
+.btn:active{transform:scale(.96)}
+@media (max-width:420px){.acts{width:100%}.acts .btn{flex:1}}
+.pick{display:block;text-align:center;border:2px dashed var(--blue);border-radius:16px;padding:34px 16px;color:var(--blue);font-size:18px;font-weight:700;cursor:pointer;background:#3b82f610}
+.tip{color:var(--mut);font-size:13px;line-height:1.5;margin:12px 0}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:8px;width:100%}
+.bar i{display:block;height:100%;width:0;background:var(--blue);transition:width .2s}
+.bar i.ok{background:var(--green)}.bar i.bad{background:var(--red)}
+.meta{display:flex;justify-content:space-between;color:var(--mut);font-size:12px;margin-top:4px;width:100%}
+.grp{color:var(--mut);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin:16px 2px 8px}
+.empty{text-align:center;color:var(--mut);padding:40px 10px}
+#total{position:sticky;bottom:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-top:12px;display:none;font-size:14px}
+#pref{display:none;font-size:13px;color:var(--mut);margin:0 2px 10px}#pref a{color:var(--blue);font-weight:600}
+#player{position:fixed;inset:0;background:#000e;z-index:20;display:none;flex-direction:column;justify-content:center}
+#player.on{display:flex}
+#player video{width:100%;max-height:80vh;background:#000}
+#player .pt{color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+#player .pt span{word-break:break-word;flex:1}
+#sheetbg{position:fixed;inset:0;background:#0009;z-index:25;display:none}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:26;background:var(--card);border-radius:20px 20px 0 0;padding:16px 16px max(16px,env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .25s;max-width:760px;margin:0 auto}
+#sheet.on{transform:none}
+#sheet h4{margin:2px 0 4px;font-size:16px;word-break:break-word}
+#sheet .opt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--bg);border:1px solid var(--line);color:var(--tx);border-radius:12px;padding:13px 14px;font-size:16px;margin-top:8px}
+#sheet .opt small{display:block;color:var(--mut);font-size:12px}
+#sheet label.rm{display:flex;gap:8px;align-items:center;color:var(--mut);font-size:14px;margin:14px 2px 2px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:40;max-width:90%;text-align:center}
+#toast.on{opacity:1}
+</style></head><body>
+<header><div class="wrap">
+ <div class="top"><span>🎬 Movie Share</span>
+  <span class="tr"><button class="sm" id="inst" hidden>📲 Install</button><button class="sm" id="rf">↻ Refresh</button><span class="dot" id="conn">● Connected</span></span></div>
+ <div class="tabs"><div class="tab on" data-t="lib">🎬 Library</div><div class="tab" data-t="get">⬇ Shared</div><div class="tab" data-t="send">⬆ To PC</div></div>
+</div></header>
+<div class="wrap">
+ <div class="pane on" id="lib">
+  <input class="s" id="lq" type="search" placeholder="Search library…" autocomplete="off">
+  <div id="pref"></div>
+  <div id="llist"></div>
+ </div>
+ <div class="pane" id="get">
+  <input class="s" id="q" type="search" placeholder="Search shared files…" autocomplete="off">
+  <div id="list"></div>
+ </div>
+ <div class="pane" id="send">
+  <label class="pick">＋ Choose files to send<input id="f" type="file" multiple hidden></label>
+  <p class="tip"><b>Original quality (iPhone):</b> pick <b>Choose Files</b> (Files app), or in Photos tap <b>Options → Current</b> and turn on <b>All Photos Data</b>. The default can compress videos.</p>
+  <div id="up"></div>
+  <div id="total"></div>
+ </div>
+</div>
+
+<div id="player"><div class="pt"><span id="pn"></span>
+ <label class="btn x" title="Load subtitle file">CC＋<input id="sf" type="file" accept=".srt,.vtt,text/vtt,application/x-subrip" hidden></label>
+ <button class="btn x" id="pc">✕</button></div>
+ <video id="v" controls playsinline></video></div>
+
+<div id="sheetbg"></div>
+<div id="sheet"></div>
+<div id="toast"></div>
+
+<script>
+var $=function(i){return document.getElementById(i)};
+function fmt(n){return n>=1e9?(n/1e9).toFixed(2)+' GB':n>=1e6?(n/1e6).toFixed(1)+' MB':Math.max(1,Math.round(n/1e3))+' KB'}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function enc(s){return encodeURIComponent(s)}
+function toast(m){var t=$('toast');t.textContent=m;t.className='on';clearTimeout(t._h);t._h=setTimeout(function(){t.className=''},2600)}
+function icon(n){return /\.(mp4|mkv|avi|mov|m4v|webm)$/i.test(n)?'🎞️':/\.(mp3|m4a|wav)$/i.test(n)?'🎵':/\.(jpg|jpeg|png|heic)$/i.test(n)?'🖼️':/\.(srt|vtt)$/i.test(n)?'💬':'📄'}
+var UA=navigator.userAgent,IOS=/iPhone|iPad|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),AND=/Android/i.test(UA);
+function abs(p){return new URL(p,location.href).href}
+
+// ---------- tabs ----------
+document.querySelectorAll('.tab').forEach(function(t){t.onclick=function(){
+  document.querySelectorAll('.tab').forEach(function(x){x.classList.toggle('on',x===t)});
+  document.querySelectorAll('.pane').forEach(function(p){p.classList.toggle('on',p.id===t.dataset.t)})}});
+
+// ---------- lists ----------
+var files=[],lib=[];
+function cards(items,q,grouped){
+  var l=items.filter(function(f){return f.name.toLowerCase().indexOf(q)>-1});
+  if(!l.length)return '';
+  var out='',g=null;
+  l.forEach(function(f){
+    if(grouped&&f.folder!==g){g=f.folder;out+='<div class="grp">📁 '+esc(g||'Movies')+'</div>'}
+    out+='<div class="card"><div class="ico">'+icon(f.name)+'</div><div class="name">'+esc(f.name)
+     +'<div class="size">'+fmt(f.size)+(f.subs&&f.subs.length?'<span class="cc">CC '+f.subs.length+'</span>':'')+'</div></div><div class="acts">'
+     +'<button class="btn g" data-p="'+f.id+'">▶ Play</button>'
+     +'<a class="btn" href="file/'+f.id+'" download>Save</a></div></div>'});
+  return out;
+}
+function draw(){
+  var h=cards(files,$('q').value.toLowerCase(),false);
+  $('list').innerHTML=h||'<div class="empty">'+(files.length?'No match.':'No files shared yet.<br>Add movies in the PC app.')+'</div>';
+  var hl=cards(lib,$('lq').value.toLowerCase(),true);
+  $('llist').innerHTML=hl||'<div class="empty">'+(lib.length?'No match.':'Library is empty.<br>Choose a movies folder in the PC app.')+'</div>';
+  document.querySelectorAll('[data-p]').forEach(function(b){b.onclick=function(){
+    play(files.concat(lib).filter(function(x){return x.id===b.dataset.p})[0])}});
+}
+$('q').oninput=draw;$('lq').oninput=draw;
+
+// ---------- choose a player ----------
+var PLAYERS={
+ here:{n:'This browser',d:'Built-in player with subtitles',i:'▶️'},
+ vlc:{n:'VLC',d:'Plays almost every format (mkv, avi…)',i:'🔶'},
+ infuse:{n:'Infuse',d:'iPhone / iPad player',i:'🔥'},
+ mx:{n:'MX Player',d:'Android player',i:'🅼'},
+ system:{n:IOS?'Phone\'s default player':AND?'Other app…':'Open directly',d:IOS?'Opens the native video player':'Choose any installed player',i:'📲'},
+ copy:{n:'Copy link',d:'Paste it into any player app',i:'🔗'}
+};
+function available(){var a=['here'];if(IOS)a.push('vlc','infuse','system');else if(AND)a.push('vlc','mx','system');else a.push('system');a.push('copy');return a}
+function pref(){try{return localStorage.getItem('player')}catch(e){return null}}
+function setPref(v){try{v?localStorage.setItem('player',v):localStorage.removeItem('player')}catch(e){}showPref()}
+function showPref(){var p=pref(),el=$('pref');
+  if(p&&PLAYERS[p]){el.style.display='block';el.innerHTML='Default player: <b>'+esc(PLAYERS[p].n)+'</b> · <a href="#" id="rp">Change</a>';$('rp').onclick=function(e){e.preventDefault();setPref(null)}}
+  else el.style.display='none'}
+function closeSheet(){$('sheet').className='';$('sheetbg').style.display='none'}
+$('sheetbg').onclick=closeSheet;
+function play(f){
+  var p=pref();
+  if(p&&PLAYERS[p]&&available().indexOf(p)>-1){launch(p,f);return}
+  var h='<h4>Play “'+esc(f.name)+'”</h4><div class="size">Choose a player'+(f.subs&&f.subs.length?' · subtitles found':'')+'</div>';
+  available().forEach(function(k){h+='<button class="opt" data-k="'+k+'"><span style="font-size:24px">'+PLAYERS[k].i+'</span><span>'+PLAYERS[k].n+'<small>'+PLAYERS[k].d+'</small></span></button>'});
+  h+='<label class="rm"><input type="checkbox" id="rm"> Always use my choice</label>';
+  $('sheet').innerHTML=h;$('sheetbg').style.display='block';
+  requestAnimationFrame(function(){$('sheet').className='on'});
+  document.querySelectorAll('#sheet .opt').forEach(function(b){b.onclick=function(){
+    var k=b.dataset.k;if($('rm').checked&&k!=='copy')setPref(k);closeSheet();launch(k,f)}});
+}
+function launch(k,f){
+  var url=abs('file/'+f.id+'?play=1'),sub=f.subs&&f.subs[0]?abs('sub/'+f.subs[0].id):'',hostpath=url.replace(/^https?:\/\//,'');
+  if(k==='here')return playHere(f);
+  if(k==='copy'){(navigator.clipboard?navigator.clipboard.writeText(url):Promise.reject()).then(function(){toast('Link copied')},function(){prompt('Copy this link',url)});return}
+  var go;
+  if(k==='vlc')go=IOS?'vlc-x-callback://x-callback-url/stream?url='+enc(url)+(sub?'&sub='+enc(sub):'')
+    :'intent://'+hostpath+'#Intent;scheme=http;package=org.videolan.vlc;type=video/*;S.title='+enc(f.name)+(sub?';S.subtitles_location='+enc(sub):'')+';end';
+  else if(k==='infuse')go='infuse://x-callback-url/play?url='+enc(url);
+  else if(k==='mx')go='intent://'+hostpath+'#Intent;scheme=http;package=com.mxtech.videoplayer.ad;type=video/*;S.title='+enc(f.name)+';end';
+  else go=AND?'intent://'+hostpath+'#Intent;action=android.intent.action.VIEW;scheme=http;type=video/*;end':url;
+  toast('Opening '+PLAYERS[k].n+'… if nothing happens, the app may not be installed');
+  location.href=go;
+}
+
+// ---------- built-in player + subtitles ----------
+function clearTracks(v){Array.prototype.slice.call(v.querySelectorAll('track')).forEach(function(t){t.remove()})}
+function addTrack(label,lang,src,show){var v=$('v'),t=document.createElement('track');
+  t.kind='subtitles';t.label=label;t.srclang=lang||'en';t.src=src;if(show)t.default=true;v.appendChild(t);
+  if(show)try{t.track.mode='showing'}catch(e){}}
+function playHere(f){
+  var v=$('v');v.pause();clearTracks(v);
+  $('pn').textContent=f.name;
+  (f.subs||[]).forEach(function(s,i){addTrack(s.label,s.lang,'sub/'+s.id,i===0)});
+  v.src='file/'+f.id+'?play=1';$('player').className='on';
+  v.play().catch(function(){});
+  if(f.subs&&f.subs.length)toast('💬 Subtitles loaded: '+f.subs.map(function(s){return s.label}).join(', '));
+}
+$('pc').onclick=function(){var v=$('v');v.pause();clearTracks(v);v.removeAttribute('src');v.load();$('player').className=''};
+// load a subtitle file from the phone (.srt / .vtt)
+$('sf').onchange=function(e){var file=e.target.files[0];if(!file)return;
+  file.text().then(function(t){
+    t=t.replace(/^﻿/,'').replace(/\r\n?/g,'\n');
+    if(!/^WEBVTT/.test(t))t='WEBVTT\n\n'+t.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g,'$1.$2');
+    var url=URL.createObjectURL(new Blob([t],{type:'text/vtt'}));
+    Array.prototype.forEach.call($('v').querySelectorAll('track'),function(x){try{x.track.mode='disabled'}catch(_){}});
+    addTrack(file.name,'xx',url,true);toast('💬 Subtitles loaded');
+  });e.target.value=''};
+
+// ---------- refresh (manual) ----------
+function load(manual){
+  var rf=$('rf');rf.classList.add('spin');
+  Promise.all([fetch('api').then(function(r){return r.json()}),fetch('library?refresh=1').then(function(r){return r.json()})]).then(function(r){
+    $('conn').textContent='● Connected';$('conn').className='dot';
+    files=r[0];lib=r[1];draw();if(manual)toast('Updated · '+lib.length+' movies');
+  }).catch(function(){$('conn').textContent='● Offline';$('conn').className='dot off'}).then(function(){rf.classList.remove('spin')})}
+$('rf').onclick=function(){load(true)};
+load();showPref();
+// light keep-alive only (no file scanning) so the PC app knows this phone is connected
+setInterval(function(){fetch('ping').then(function(){$('conn').textContent='● Connected';$('conn').className='dot'}).catch(function(){$('conn').textContent='● Offline';$('conn').className='dot off'})},30000);
+
+// ---------- PWA install ----------
+var standalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+var dip=null;
+if(!standalone){$('inst').hidden=false}
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();dip=e});
+$('inst').onclick=function(){
+  if(dip){dip.prompt();dip=null;return}
+  alert(IOS?'To install: tap the Share button in Safari, then “Add to Home Screen”.':'To install: open the browser menu (⋮) and tap “Install app” or “Add to Home screen”.')};
+window.addEventListener('appinstalled',function(){$('inst').hidden=true;toast('Installed ✓')});
+if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('sw.js').catch(function(){});
+
+// ---------- uploads: 2 at a time ----------
+var queue=[],active=0,doneB=0,allB=0,wake=null,MAX=2;
+function updTotal(){var t=$('total');if(!allB){t.style.display='none';return}t.style.display='block';
+  t.innerHTML='<b>Total:</b> '+fmt(doneB)+' / '+fmt(allB)+'<div class="bar"><i style="width:'+(doneB/allB*100)+'%"></i></div>'}
+function next(){
+  while(active<MAX&&queue.length){(function(job){
+    var file=job.file,row=job.row,bar=row.querySelector('i'),sp=row.querySelector('.sp'),st=row.querySelector('.st'),can=row.querySelector('button');
+    active++;var x=new XMLHttpRequest(),last=0,t0=Date.now(),finished=false;
+    x.open('POST','upload?name='+enc(file.name));
+    x.upload.onprogress=function(p){doneB+=p.loaded-last;last=p.loaded;bar.style.width=(p.loaded/p.total*100)+'%';
+      sp.textContent=fmt(p.loaded/Math.max(.5,(Date.now()-t0)/1000))+'/s';st.textContent=Math.round(p.loaded/p.total*100)+'%';updTotal()};
+    function fin(ok,msg){if(finished)return;finished=true;active--;
+      if(ok){doneB+=file.size-last;bar.style.width='100%'}else{allB-=file.size-last;doneB-=last}
+      bar.className=ok?'ok':'bad';st.textContent=msg;sp.textContent='';can.style.display='none';
+      if(ok)toast('✅ Sent '+file.name);updTotal();
+      if(!queue.length&&!active&&wake){wake.release();wake=null}next()}
+    x.onload=function(){fin(x.status===200,x.status===200?'Done ✓':'Failed')};
+    x.onerror=function(){fin(false,'Failed')};
+    can.onclick=function(){x.abort();fin(false,'Cancelled')};
+    x.send(file)})(queue.shift())}
+}
+$('f').onchange=async function(e){
+  try{if(navigator.wakeLock&&!wake)wake=await navigator.wakeLock.request('screen')}catch(_){}
+  Array.prototype.forEach.call(e.target.files,function(file){
+    var row=document.createElement('div');row.className='card';
+    row.innerHTML='<div class="ico">'+icon(file.name)+'</div><div class="name">'+esc(file.name)+'<div class="size">'+fmt(file.size)+'</div></div><button class="btn x">✕</button>'
+     +'<div style="width:100%"><div class="bar"><i></i></div><div class="meta"><span class="st">Waiting…</span><span class="sp"></span></div></div>';
+    $('up').appendChild(row);allB+=file.size;
+    queue.push({file:file,row:row})});
+  e.target.value='';updTotal();next()};
+</script></body></html>

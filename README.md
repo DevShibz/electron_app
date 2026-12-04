@@ -25,3 +25,8 @@ Output is in `dist/`.
 - PC and phone must be on the same Wi-Fi/network.
 - If Windows Firewall prompts, click **Allow** (private networks).
 - Phones can't play every format (e.g. `.mkv`/`.avi` may not play in-browser) — use **Save** and open in VLC/MX Player.
+
+## Player choice, subtitles, install
+- Tapping **Play** on the phone asks which player to use (browser, VLC, Infuse/MX Player, system player, or copy link). Tick "Always use my choice" to skip the prompt; the Library tab shows a **Change** link to reset it.
+- Subtitles (`.srt`, `.vtt`, `.ass`) sitting next to a movie with the same name (e.g. `Movie.srt`, `Movie.en.srt`) are detected automatically (a **CC** badge shows) and loaded in the browser player and passed to VLC. In the browser player, **CC＋** loads a subtitle file from the phone.
+- **Install as an app:** tap **📲 Install** (or Safari → Share → Add to Home Screen). The link keeps the same address while your PC's IP stays the same; use your router's DHCP reservation to pin it. Full offline-capable PWA install needs HTTPS, which a plain LAN address doesn't have, so browsers add it as a home-screen app instead.

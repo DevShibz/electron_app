@@ -11,6 +11,36 @@ const MIME = {
   '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.pdf': 'application/pdf'
 };
 
+const SUB_RE = /\.(srt|vtt|ass|ssa)$/i;
+
+function decodeText(buf) {
+  if (buf[0] === 0xff && buf[1] === 0xfe) return new TextDecoder('utf-16le').decode(buf);
+  if (buf[0] === 0xfe && buf[1] === 0xff) return new TextDecoder('utf-16be').decode(buf);
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+  catch { return new TextDecoder('windows-1252').decode(buf); }
+}
+
+function toVtt(text, ext) {
+  text = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+  if (/^WEBVTT/.test(text)) return text;
+  if (/^\.(ass|ssa)$/i.test(ext)) {
+    let idx = { s: 1, e: 2, t: 9 }, out = 'WEBVTT\n\n';
+    const ts = (t) => { const m = /(\d+):(\d\d):(\d\d)[.:](\d+)/.exec(t.trim()); return m ? `${m[1].padStart(2, '0')}:${m[2]}:${m[3]}.${m[4].padEnd(3, '0').slice(0, 3)}` : '00:00:00.000'; };
+    for (const line of text.split('\n')) {
+      if (/^Format:/i.test(line) && /Start/i.test(line) && /Text/i.test(line)) {
+        const cols = line.slice(7).split(',').map((c) => c.trim().toLowerCase());
+        idx = { s: cols.indexOf('start'), e: cols.indexOf('end'), t: cols.indexOf('text') };
+      } else if (/^Dialogue:/i.test(line)) {
+        const parts = line.slice(9).split(',');
+        const body = parts.slice(idx.t).join(',').replace(/\{[^}]*\}/g, '').replace(/\\N/gi, '\n').trim();
+        if (body) out += `${ts(parts[idx.s])} --> ${ts(parts[idx.e])}\n${body}\n\n`;
+      }
+    }
+    return out;
+  }
+  return 'WEBVTT\n\n' + text.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2');
+}
+
 function lanAddresses() {
   const out = [];
   for (const list of Object.values(os.networkInterfaces())) {
@@ -25,11 +55,12 @@ function lanAddresses() {
 }
 
 class ShareServer {
-  constructor({ receiveDir, onEvent }) {
+  constructor({ receiveDir, onEvent, token }) {
     this.files = new Map(); // id -> { id, path, name, size }
     this.receiveDir = receiveDir;
     this.onEvent = onEvent || (() => {});
-    this.token = crypto.randomBytes(6).toString('hex');
+    this.token = token || crypto.randomBytes(6).toString('hex');
+    this.subMap = new Map(); // id -> absolute path of a subtitle file
     this.server = null;
     this.port = 0;
     this._last = {};
@@ -37,6 +68,23 @@ class ShareServer {
     this.libDir = null;
     this.libMap = new Map(); // id -> { id, path, name, size, folder }
     this._libAt = 0;
+  }
+
+  // Subtitle files next to a video: "Movie.srt", "Movie.en.srt", "Movie_fr.vtt" ...
+  subsFor(videoName, dir, siblingNames) {
+    const base = path.parse(videoName).name.toLowerCase();
+    const out = [];
+    for (const sn of siblingNames) {
+      if (!SUB_RE.test(sn)) continue;
+      const sb = path.parse(sn).name.toLowerCase();
+      if (sb !== base && !(sb.startsWith(base) && /^[._\- ]/.test(sb.slice(base.length)))) continue;
+      const full = path.join(dir, sn);
+      const id = crypto.createHash('sha1').update(full).digest('hex').slice(0, 10);
+      this.subMap.set(id, full);
+      const label = sb.slice(base.length).replace(/^[._\- ]+/, '') || 'Subtitles';
+      out.push({ id, label, lang: /^[a-z]{2,3}$/.test(label) ? label : '' });
+    }
+    return out;
   }
 
   setLibrary(dir) { this.libDir = dir || null; this._libAt = 0; this.libMap = new Map(); }
@@ -49,6 +97,7 @@ class ShareServer {
     const map = new Map();
     const walk = (dir, depth) => {
       let ents; try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+      const names = ents.filter((x) => x.isFile()).map((x) => x.name);
       for (const e of ents) {
         if (map.size >= 5000) return;
         const full = path.join(dir, e.name);
@@ -56,7 +105,7 @@ class ShareServer {
         else if (e.isFile() && VID.test(e.name)) {
           try {
             const id = crypto.createHash('sha1').update(full).digest('hex').slice(0, 10);
-            map.set(id, { id, path: full, name: e.name, size: fs.statSync(full).size, folder: path.relative(this.libDir, dir).split(path.sep).join(' / ') });
+            map.set(id, { id, path: full, name: e.name, subs: this.subsFor(e.name, dir, names), size: fs.statSync(full).size, folder: path.relative(this.libDir, dir).split(path.sep).join(' / ') });
           } catch { /* skip */ }
         }
       }
@@ -65,7 +114,7 @@ class ShareServer {
     this.libMap = map; this._libAt = Date.now();
     return [...map.values()];
   }
-  libraryList() { return this.library().map(({ id, name, size, folder }) => ({ id, name, size, folder })).sort((a, b) => (a.folder + a.name).localeCompare(b.folder + b.name)); }
+  libraryList() { return this.library().map(({ id, name, size, folder, subs }) => ({ id, name, size, folder, subs })).sort((a, b) => (a.folder + a.name).localeCompare(b.folder + b.name)); }
 
 
   emit(e) {
@@ -83,12 +132,13 @@ class ShareServer {
         const st = fs.statSync(p);
         if (!st.isFile()) continue;
         const id = crypto.createHash('sha1').update(p).digest('hex').slice(0, 10);
-        this.files.set(id, { id, path: p, name: path.basename(p), size: st.size });
+        let names = []; try { names = fs.readdirSync(path.dirname(p)); } catch {}
+        this.files.set(id, { id, path: p, name: path.basename(p), size: st.size, subs: this.subsFor(path.basename(p), path.dirname(p), names) });
       } catch { /* skip unreadable */ }
     }
   }
   removeFile(id) { this.files.delete(id); }
-  list() { return [...this.files.values()].map(({ id, name, size }) => ({ id, name, size })); }
+  list() { return [...this.files.values()].map(({ id, name, size, subs }) => ({ id, name, size, subs })); }
 
   urls() {
     return lanAddresses().map((ip) => `http://${ip}:${this.port}/${this.token}/`);
@@ -131,6 +181,32 @@ class ShareServer {
     if (req.method === 'GET' && route === 'api') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify(this.list()));
+    }
+    if (req.method === 'GET' && route === 'sub') {
+      const sp = this.subMap.get(parts[2]);
+      if (!sp) { res.writeHead(404); return res.end('Not found'); }
+      try {
+        const vtt = toVtt(decodeText(fs.readFileSync(sp)), path.extname(sp));
+        res.writeHead(200, { 'Content-Type': 'text/vtt; charset=utf-8', 'Cache-Control': 'no-cache' });
+        return res.end(vtt);
+      } catch { res.writeHead(500); return res.end('Error'); }
+    }
+    if (req.method === 'GET' && route === 'manifest.webmanifest') {
+      res.writeHead(200, { 'Content-Type': 'application/manifest+json' });
+      return res.end(JSON.stringify({
+        name: 'Movie Share', short_name: 'Movie Share', start_url: './', scope: './', display: 'standalone',
+        background_color: '#0f1115', theme_color: '#0f1115',
+        icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+                { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }]
+      }));
+    }
+    if (req.method === 'GET' && route === 'sw.js') {
+      res.writeHead(200, { 'Content-Type': 'text/javascript', 'Service-Worker-Allowed': './' });
+      return res.end(SW);
+    }
+    if (req.method === 'GET' && /^(icon-192|icon-512|apple-touch-icon)\.png$/.test(route)) {
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'max-age=86400' });
+      return fs.createReadStream(path.join(__dirname, 'assets', route)).pipe(res);
     }
     if (req.method === 'GET' && route === 'ping') { res.writeHead(204); return res.end(); }
     if (req.method === 'GET' && route === 'library') {
@@ -202,149 +278,15 @@ class ShareServer {
   }
 }
 
-const PHONE_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0f1115">
-<title>Movie Share</title>
-<style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-:root{--bg:#0f1115;--card:#1a1d24;--line:#262b36;--tx:#eef0f5;--mut:#8a93a3;--blue:#3b82f6;--green:#10b981;--red:#ef4444}
-@media (prefers-color-scheme:light){:root{--bg:#f4f5f8;--card:#fff;--line:#e3e5ea;--tx:#111;--mut:#667085}}
-html{-webkit-text-size-adjust:100%}
-body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--tx);
- padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-.wrap{max-width:760px;margin:0 auto}
-header{position:sticky;top:0;z-index:5;background:var(--card);padding:max(12px,env(safe-area-inset-top)) 16px 0;box-shadow:0 1px 0 var(--line)}
-.top{display:flex;align-items:center;justify-content:space-between;font-size:clamp(18px,5vw,22px);font-weight:700}
-.rf{background:var(--blue);color:#fff;border:0;border-radius:8px;padding:7px 12px;font-size:14px;font-weight:600;margin-right:6px}.rf.spin{opacity:.6}
-.dot{font-size:12px;font-weight:500;color:var(--green)}.dot.off{color:var(--red)}
-.tabs{display:flex;margin-top:8px}
-.tab{flex:1;text-align:center;padding:12px 0;font-size:15px;font-weight:600;color:var(--mut);border-bottom:3px solid transparent;cursor:pointer}
-.tab.on{color:var(--blue);border-color:var(--blue)}
-.pane{display:none;padding:14px 16px 40px}.pane.on{display:block}
-input.s{width:100%;padding:12px 14px;font-size:16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--tx);margin-bottom:12px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.ico{width:46px;height:46px;border-radius:10px;background:#3b82f622;display:grid;place-items:center;font-size:24px;flex:none}
-.name{flex:1 1 150px;min-width:0;word-break:break-word;font-size:15px;font-weight:500}
-.size{color:var(--mut);font-size:13px;margin-top:2px;font-weight:400}
-.acts{display:flex;gap:8px}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:72px;padding:0 16px;border:0;border-radius:10px;background:var(--blue);color:#fff;font-size:15px;font-weight:600;text-decoration:none;cursor:pointer}
-.btn.g{background:var(--green)}.btn.x{background:#7f8796;min-width:44px;padding:0 10px}
-.btn:active{transform:scale(.96)}
-@media (max-width:420px){.acts{width:100%}.acts .btn{flex:1}}
-.pick{display:block;text-align:center;border:2px dashed var(--blue);border-radius:16px;padding:34px 16px;color:var(--blue);font-size:18px;font-weight:700;cursor:pointer;background:#3b82f610}
-.tip{color:var(--mut);font-size:13px;line-height:1.5;margin:12px 0}
-.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:8px;width:100%}
-.bar i{display:block;height:100%;width:0;background:var(--blue);transition:width .2s}
-.bar i.ok{background:var(--green)}.bar i.bad{background:var(--red)}
-.meta{display:flex;justify-content:space-between;color:var(--mut);font-size:12px;margin-top:4px;width:100%}
-.grp{color:var(--mut);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin:16px 2px 8px}
-.empty{text-align:center;color:var(--mut);padding:40px 10px}
-#total{position:sticky;bottom:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-top:12px;display:none;font-size:14px}
-#player{position:fixed;inset:0;background:#000e;z-index:20;display:none;flex-direction:column;justify-content:center}
-#player.on{display:flex}
-#player video{width:100%;max-height:80vh;background:#000}
-#player .pt{color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px}
-#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:30}
-#toast.on{opacity:1}
-</style></head><body>
-<header><div class="wrap">
- <div class="top"><span>🎬 Movie Share</span><span><button class="rf" id="rf" title="Refresh">↻ Refresh</button> <span class="dot" id="conn">● Connected</span></span></div>
- <div class="tabs"><div class="tab on" data-t="lib">🎬 Library</div><div class="tab" data-t="get">⬇ Shared</div><div class="tab" data-t="send">⬆ To PC</div></div>
-</div></header>
-<div class="wrap">
- <div class="pane on" id="lib">
-  <input class="s" id="lq" type="search" placeholder="Search library…" autocomplete="off">
-  <div id="llist"></div>
- </div>
- <div class="pane" id="get">
-  <input class="s" id="q" type="search" placeholder="Search movies…" autocomplete="off">
-  <div id="list"></div>
- </div>
- <div class="pane" id="send">
-  <label class="pick">＋ Choose files to send<input id="f" type="file" multiple hidden></label>
-  <p class="tip"><b>Original quality (iPhone):</b> pick <b>Choose Files</b> (Files app), or in Photos tap <b>Options → Current</b> and turn on <b>All Photos Data</b>. The default can compress videos.</p>
-  <div id="up"></div>
-  <div id="total"></div>
- </div>
-</div>
-<div id="player"><div class="pt"><span id="pn" style="word-break:break-word"></span><button class="btn x" id="pc">✕</button></div><video id="v" controls playsinline></video></div>
-<div id="toast"></div>
-<script>
-var $=function(i){return document.getElementById(i)};
-function fmt(n){return n>=1e9?(n/1e9).toFixed(2)+' GB':n>=1e6?(n/1e6).toFixed(1)+' MB':Math.max(1,Math.round(n/1e3))+' KB'}
-function esc(s){return s.replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-function toast(m){var t=$('toast');t.textContent=m;t.className='on';clearTimeout(t._h);t._h=setTimeout(function(){t.className=''},2200)}
-function icon(n){return /\.(mp4|mkv|avi|mov|m4v|webm)$/i.test(n)?'🎞️':/\.(mp3|m4a|wav)$/i.test(n)?'🎵':/\.(jpg|jpeg|png|heic)$/i.test(n)?'🖼️':/\.srt$/i.test(n)?'💬':'📄'}
-// tabs
-document.querySelectorAll('.tab').forEach(function(t){t.onclick=function(){
-  document.querySelectorAll('.tab').forEach(function(x){x.classList.toggle('on',x===t)});
-  document.querySelectorAll('.pane').forEach(function(p){p.classList.toggle('on',p.id===t.dataset.t)})}});
-// file list (auto-refreshes so files added on the PC appear live)
-var files=[],lib=[];
-function cards(items,q,grouped){
-  var l=items.filter(function(f){return f.name.toLowerCase().indexOf(q)>-1});
-  if(!l.length)return '';
-  var out='',g=null;
-  l.forEach(function(f){
-    if(grouped&&f.folder!==g){g=f.folder;out+='<div class="grp">📁 '+esc(g||'Movies')+'</div>'}
-    var vid=/\.(mp4|m4v|mov|webm)$/i.test(f.name);
-    out+='<div class="card"><div class="ico">'+icon(f.name)+'</div><div class="name">'+esc(f.name)+'<div class="size">'+fmt(f.size)+'</div></div><div class="acts">'
-     +'<button class="btn g" data-p="'+f.id+'">▶ '+(vid?'Play':'Try')+'</button>'
-     +'<a class="btn" href="file/'+f.id+'" download>Save</a></div></div>'});
-  return out;
-}
-function draw(){
-  var h=cards(files,$('q').value.toLowerCase(),false);
-  $('list').innerHTML=h||'<div class="empty">'+(files.length?'No match.':'No files shared yet.<br>Add movies in the PC app.')+'</div>';
-  var hl=cards(lib,$('lq').value.toLowerCase(),true);
-  $('llist').innerHTML=hl||'<div class="empty">'+(lib.length?'No match.':'Library is empty.<br>Choose a movies folder in the PC app.')+'</div>';
-  document.querySelectorAll('[data-p]').forEach(function(b){b.onclick=function(){
-    var f=files.concat(lib).filter(function(x){return x.id===b.dataset.p})[0];
-    $('pn').textContent=f.name;$('v').src='file/'+f.id+'?play=1';$('player').className='on';$('v').play().catch(function(){})}});
-}
-$('q').oninput=draw;$('lq').oninput=draw;
-$('pc').onclick=function(){var v=$('v');v.pause();v.removeAttribute('src');v.load();$('player').className=''};
-function load(manual){
-  var rf=$('rf');rf.classList.add('spin');
-  Promise.all([fetch('api').then(function(r){return r.json()}),fetch('library?refresh=1').then(function(r){return r.json()})]).then(function(r){
-    $('conn').textContent='● Connected';$('conn').className='dot';
-    files=r[0];lib=r[1];draw();if(manual)toast('Updated · '+lib.length+' movies');
-  }).catch(function(){$('conn').textContent='● Offline';$('conn').className='dot off'}).then(function(){rf.classList.remove('spin')})}
-$('rf').onclick=function(){load(true)};
-load();
-// light keep-alive only (no file scanning) so the PC app knows this phone is connected
-setInterval(function(){fetch('ping').then(function(){$('conn').textContent='● Connected';$('conn').className='dot'}).catch(function(){$('conn').textContent='● Offline';$('conn').className='dot off'})},30000);
-// uploads: 2 at a time, per-file progress/speed/cancel
-var queue=[],active=0,doneB=0,allB=0,wake=null,MAX=2;
-function updTotal(){var t=$('total');if(!allB){t.style.display='none';return}t.style.display='block';
-  t.innerHTML='<b>Total:</b> '+fmt(doneB)+' / '+fmt(allB)+'<div class="bar"><i style="width:'+(doneB/allB*100)+'%"></i></div>'}
-function next(){
-  while(active<MAX&&queue.length){(function(job){
-    var file=job.file,row=job.row,bar=row.querySelector('i'),sp=row.querySelector('.sp'),st=row.querySelector('.st'),can=row.querySelector('button');
-    active++;var x=new XMLHttpRequest(),last=0,t0=Date.now(),finished=false;
-    x.open('POST','upload?name='+encodeURIComponent(file.name));
-    x.upload.onprogress=function(p){doneB+=p.loaded-last;last=p.loaded;bar.style.width=(p.loaded/p.total*100)+'%';
-      sp.textContent=fmt(p.loaded/Math.max(.5,(Date.now()-t0)/1000))+'/s';st.textContent=Math.round(p.loaded/p.total*100)+'%';updTotal()};
-    function fin(ok,msg){if(finished)return;finished=true;active--;
-      if(ok){doneB+=file.size-last;bar.style.width='100%'}else{allB-=file.size-last;doneB-=last}
-      bar.className=ok?'ok':'bad';st.textContent=msg;sp.textContent='';can.style.display='none';
-      if(ok)toast('✅ Sent '+file.name);updTotal();
-      if(!queue.length&&!active&&wake){wake.release();wake=null}next()}
-    x.onload=function(){fin(x.status===200,x.status===200?'Done ✓':'Failed')};
-    x.onerror=function(){fin(false,'Failed')};
-    can.onclick=function(){x.abort();fin(false,'Cancelled')};
-    x.send(file)})(queue.shift())}
-}
-$('f').onchange=async function(e){
-  try{if(navigator.wakeLock&&!wake)wake=await navigator.wakeLock.request('screen')}catch(_){}
-  Array.prototype.forEach.call(e.target.files,function(file){
-    var row=document.createElement('div');row.className='card';
-    row.innerHTML='<div class="ico">'+icon(file.name)+'</div><div class="name">'+esc(file.name)+'<div class="size">'+fmt(file.size)+'</div></div><button class="btn x">✕</button>'
-     +'<div style="width:100%"><div class="bar"><i></i></div><div class="meta"><span class="st">Waiting…</span><span class="sp"></span></div></div>';
-    $('up').appendChild(row);allB+=file.size;
-    queue.push({file:file,row:row})});
-  e.target.value='';updTotal();next()};
-</script></body></html>`;
+const PHONE_PAGE = fs.readFileSync(path.join(__dirname, 'phone.html'), 'utf8');
+
+const SW = `const C='ms-shell-v1';
+self.addEventListener('install',e=>{self.skipWaiting()});
+self.addEventListener('activate',e=>{e.waitUntil(self.clients.claim())});
+self.addEventListener('fetch',e=>{
+  if(e.request.mode==='navigate'){
+    e.respondWith(fetch(e.request).then(r=>{const c=r.clone();caches.open(C).then(x=>x.put(e.request,c));return r}).catch(()=>caches.match(e.request).then(r=>r||new Response('<h2 style="font-family:sans-serif;text-align:center;margin-top:30vh">Open Movie Share on your PC and connect to the same Wi-Fi.</h2>',{headers:{'Content-Type':'text/html'}}))));
+  }
+});`;
 
 module.exports = { ShareServer, lanAddresses };
