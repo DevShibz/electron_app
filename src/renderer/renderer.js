@@ -13,6 +13,22 @@ function render(s) {
   if (s.urls.includes(cur)) sel.value = cur;
   $('dir').textContent = s.receiveDir;
   drawFiles();
+  drawLib();
+}
+
+function drawLib() {
+  const q = $('lsearch').value.toLowerCase();
+  const all = S.library || [], l = all.filter((f) => f.name.toLowerCase().includes(q));
+  $('libdir').textContent = S.libraryDir || 'Not set';
+  $('libcount').textContent = all.length ? `(${all.length})` : '';
+  let g = null, out = '';
+  for (const f of l) {
+    if (f.folder !== g) { g = f.folder; out += `<div class="grp">📁 ${esc(g || 'Movies')}</div>`; }
+    out += `<div class="card"><div class="ico">${icon(f.name)}</div><div class="n">${esc(f.name)}<small>${fmt(f.size)}</small></div>
+      <button class="alt" data-lcopy="${f.id}">Copy link</button></div>`;
+  }
+  $('libfiles').innerHTML = out || `<div class="empty">${all.length ? 'No match.' : 'No videos found in this folder. Click Change… to pick your movies folder.'}</div>`;
+  document.querySelectorAll('[data-lcopy]').forEach((b) => (b.onclick = () => { navigator.clipboard.writeText($('urlsel').value + 'file/' + b.dataset.lcopy + '?play=1'); toast('Link copied'); }));
 }
 
 function drawFiles() {
@@ -41,6 +57,14 @@ $('add').onclick = async () => render(await api.addFiles());
 $('recv').onclick = () => api.openReceived();
 $('copy').onclick = () => { navigator.clipboard.writeText($('urlsel').value); toast('Link copied'); };
 $('search').oninput = drawFiles;
+$('lsearch').oninput = drawLib;
+$('libpick').onclick = async () => render(await api.pickLibrary());
+$('libopen').onclick = () => api.openLibrary();
+document.querySelectorAll('.tab').forEach((t) => (t.onclick = () => {
+  document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x === t));
+  document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('on', p.id === t.dataset.t));
+}));
+setInterval(async () => { if (!document.hidden) { const s = await api.state(); S.library = s.library; S.libraryDir = s.libraryDir; drawLib(); } }, 8000);
 
 // drag & drop with full-window overlay
 let depth = 0;

@@ -19,6 +19,8 @@ npm run dist
 ```
 Output is in `dist/`.
 
+
+
 ## Notes
 - PC and phone must be on the same Wi-Fi/network.
 - If Windows Firewall prompts, click **Allow** (private networks).

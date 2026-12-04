@@ -37,3 +37,11 @@ select{width:100%;margin:8px 0;font-family:Consolas,monospace;font-size:12px}
 .toast{background:#262b36;border:1px solid #3a4050;border-left:4px solid #10b981;padding:10px 14px;border-radius:10px;font-size:13px;cursor:pointer;animation:in .25s;max-width:340px;word-break:break-all}
 .toast.err{border-left-color:#ef4444}
 @media (max-width:760px){.layout{flex-direction:column-reverse}aside{width:100%;border:0}#toasts{right:16px}}
+
+.tabs{display:flex;gap:4px;border-bottom:1px solid #262b36;margin-bottom:16px}
+.tab{padding:10px 16px;cursor:pointer;color:#9aa3b5;font-weight:600;border-bottom:3px solid transparent;margin-bottom:-1px}
+.tab:hover{color:#e8eaf0}.tab.on{color:#60a5fa;border-color:#3b82f6}
+.pane{display:none}.pane.on{display:block;animation:in .2s}
+.libbar{display:flex;align-items:center;gap:8px;background:#1a1d24;border:1px solid #262b36;border-radius:12px;padding:12px}
+.libbar .n{flex:1;min-width:0}.libbar small{display:block;color:#9aa3b5;font-size:12px;word-break:break-all;margin-top:2px}
+.grp{color:#9aa3b5;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin:14px 2px 8px}

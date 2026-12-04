@@ -12,12 +12,22 @@
         <span class="pill" id="speed" hidden></span>
       </div>
     </div>
-    <div id="drop" class="drop"><div class="big">⬇</div>Drag movies here<br><button id="add">Browse files…</button></div>
-    <div class="bar2">
-      <h2>Shared files <span id="count"></span></h2>
-      <input id="search" type="search" placeholder="Search…">
-    </div>
-    <div id="files"></div>
+    <div class="tabs"><div class="tab on" data-t="libp">🎬 Library</div><div class="tab" data-t="shp">⬇ Shared files</div></div>
+    <section class="pane on" id="libp">
+      <div class="libbar"><div class="n"><b>Default movies folder</b><small id="libdir"></small></div>
+        <button id="libpick">Change…</button><button id="libopen" class="alt">Open</button></div>
+      <p class="hint">Everything in this folder (and subfolders) streams on your phone under the <b>Library</b> tab, automatically.</p>
+      <div class="bar2"><h2>Movies found <span id="libcount"></span></h2><input id="lsearch" type="search" placeholder="Search…"></div>
+      <div id="libfiles"></div>
+    </section>
+    <section class="pane" id="shp">
+      <div id="drop" class="drop"><div class="big">⬇</div>Drag movies here<br><button id="add">Browse files…</button></div>
+      <div class="bar2">
+        <h2>Shared files <span id="count"></span></h2>
+        <input id="search" type="search" placeholder="Search…">
+      </div>
+      <div id="files"></div>
+    </section>
   </main>
   <aside>
     <h2>Connect your phone</h2>

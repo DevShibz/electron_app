@@ -3,7 +3,11 @@ const path = require('path');
 const QRCode = require('qrcode');
 const { ShareServer } = require('./server');
 
+const fs = require('fs');
 let win, share;
+const cfgFile = () => path.join(app.getPath('userData'), 'config.json');
+const readCfg = () => { try { return JSON.parse(fs.readFileSync(cfgFile(), 'utf8')); } catch { return {}; } };
+const saveCfg = (c) => { try { fs.writeFileSync(cfgFile(), JSON.stringify(c)); } catch {} };
 
 async function createWindow() {
   win = new BrowserWindow({
@@ -17,16 +21,25 @@ async function createWindow() {
     receiveDir: path.join(app.getPath('downloads'), 'MovieShare'),
     onEvent: (e) => win && !win.isDestroyed() && win.webContents.send('transfer', e)
   });
+  // Default movies folder: saved choice, else the user's Videos folder
+  const cfg = readCfg();
+  share.setLibrary(cfg.libraryDir || app.getPath('videos'));
   await share.start(8080);
 }
 
 async function state() {
   const urls = share.urls();
   const qr = urls[0] ? await QRCode.toDataURL(urls[0], { width: 260, margin: 1 }) : null;
-  return { urls, qr, files: share.list(), receiveDir: share.receiveDir };
+  return { urls, qr, files: share.list(), receiveDir: share.receiveDir, libraryDir: share.libDir, library: share.libraryList() };
 }
 
 ipcMain.handle('state', state);
+ipcMain.handle('pick-library', async () => {
+  const r = await dialog.showOpenDialog(win, { properties: ['openDirectory'], defaultPath: share.libDir || undefined });
+  if (!r.canceled && r.filePaths[0]) { share.setLibrary(r.filePaths[0]); saveCfg({ ...readCfg(), libraryDir: r.filePaths[0] }); }
+  return state();
+});
+ipcMain.handle('open-library', () => share.libDir && shell.openPath(share.libDir));
 ipcMain.handle('add-files', async () => {
   const r = await dialog.showOpenDialog(win, {
     properties: ['openFile', 'multiSelections'],

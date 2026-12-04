@@ -34,7 +34,39 @@ class ShareServer {
     this.port = 0;
     this._last = {};
     this.clients = new Map();
+    this.libDir = null;
+    this.libMap = new Map(); // id -> { id, path, name, size, folder }
+    this._libAt = 0;
   }
+
+  setLibrary(dir) { this.libDir = dir || null; this._libAt = 0; this.libMap = new Map(); }
+
+  // Recursively scan the default movies folder (cached a few seconds)
+  library() {
+    if (!this.libDir) return [];
+    if (Date.now() - this._libAt < 4000) return [...this.libMap.values()];
+    const VID = /\.(mp4|m4v|mov|mkv|avi|webm|wmv|flv|ts|mpg|mpeg)$/i;
+    const map = new Map();
+    const walk = (dir, depth) => {
+      let ents; try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+      for (const e of ents) {
+        if (map.size >= 5000) return;
+        const full = path.join(dir, e.name);
+        if (e.isDirectory()) { if (depth < 6 && !e.name.startsWith('.')) walk(full, depth + 1); }
+        else if (e.isFile() && VID.test(e.name)) {
+          try {
+            const id = crypto.createHash('sha1').update(full).digest('hex').slice(0, 10);
+            map.set(id, { id, path: full, name: e.name, size: fs.statSync(full).size, folder: path.relative(this.libDir, dir).split(path.sep).join(' / ') });
+          } catch { /* skip */ }
+        }
+      }
+    };
+    walk(this.libDir, 0);
+    this.libMap = map; this._libAt = Date.now();
+    return [...map.values()];
+  }
+  libraryList() { return this.library().map(({ id, name, size, folder }) => ({ id, name, size, folder })).sort((a, b) => (a.folder + a.name).localeCompare(b.folder + b.name)); }
+
 
   emit(e) {
     // Throttle progress IPC (it floods the UI thread and slows transfers)
@@ -100,13 +132,17 @@ class ShareServer {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify(this.list()));
     }
+    if (req.method === 'GET' && route === 'library') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify(this.libraryList()));
+    }
     if ((req.method === 'GET' || req.method === 'HEAD') && route === 'file') return this.serveFile(req, res, parts[2]);
     if (req.method === 'POST' && route === 'upload') return this.receive(req, res, url);
     res.writeHead(404); res.end('Not found');
   }
 
   serveFile(req, res, id) {
-    const f = this.files.get(id);
+    const f = this.files.get(id) || this.libMap.get(id);
     if (!f || !fs.existsSync(f.path)) { res.writeHead(404); return res.end('Not found'); }
     const ext = path.extname(f.name).toLowerCase();
     const type = MIME[ext] || 'application/octet-stream';
@@ -199,6 +235,7 @@ input.s{width:100%;padding:12px 14px;font-size:16px;border-radius:12px;border:1p
 .bar i{display:block;height:100%;width:0;background:var(--blue);transition:width .2s}
 .bar i.ok{background:var(--green)}.bar i.bad{background:var(--red)}
 .meta{display:flex;justify-content:space-between;color:var(--mut);font-size:12px;margin-top:4px;width:100%}
+.grp{color:var(--mut);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin:16px 2px 8px}
 .empty{text-align:center;color:var(--mut);padding:40px 10px}
 #total{position:sticky;bottom:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-top:12px;display:none;font-size:14px}
 #player{position:fixed;inset:0;background:#000e;z-index:20;display:none;flex-direction:column;justify-content:center}
@@ -210,10 +247,14 @@ input.s{width:100%;padding:12px 14px;font-size:16px;border-radius:12px;border:1p
 </style></head><body>
 <header><div class="wrap">
  <div class="top"><span>🎬 Movie Share</span><span class="dot" id="conn">● Connected</span></div>
- <div class="tabs"><div class="tab on" data-t="get">⬇ From PC</div><div class="tab" data-t="send">⬆ To PC</div></div>
+ <div class="tabs"><div class="tab on" data-t="lib">🎬 Library</div><div class="tab" data-t="get">⬇ Shared</div><div class="tab" data-t="send">⬆ To PC</div></div>
 </div></header>
 <div class="wrap">
- <div class="pane on" id="get">
+ <div class="pane on" id="lib">
+  <input class="s" id="lq" type="search" placeholder="Search library…" autocomplete="off">
+  <div id="llist"></div>
+ </div>
+ <div class="pane" id="get">
   <input class="s" id="q" type="search" placeholder="Search movies…" autocomplete="off">
   <div id="list"></div>
  </div>
@@ -237,25 +278,34 @@ document.querySelectorAll('.tab').forEach(function(t){t.onclick=function(){
   document.querySelectorAll('.tab').forEach(function(x){x.classList.toggle('on',x===t)});
   document.querySelectorAll('.pane').forEach(function(p){p.classList.toggle('on',p.id===t.dataset.t)})}});
 // file list (auto-refreshes so files added on the PC appear live)
-var files=[];
-function draw(){
-  var q=$('q').value.toLowerCase(),l=files.filter(function(f){return f.name.toLowerCase().indexOf(q)>-1});
-  $('list').innerHTML=l.length?l.map(function(f){
+var files=[],lib=[];
+function cards(items,q,grouped){
+  var l=items.filter(function(f){return f.name.toLowerCase().indexOf(q)>-1});
+  if(!l.length)return '';
+  var out='',g=null;
+  l.forEach(function(f){
+    if(grouped&&f.folder!==g){g=f.folder;out+='<div class="grp">📁 '+esc(g||'Movies')+'</div>'}
     var vid=/\.(mp4|m4v|mov|webm)$/i.test(f.name);
-    return '<div class="card"><div class="ico">'+icon(f.name)+'</div><div class="name">'+esc(f.name)+'<div class="size">'+fmt(f.size)+'</div></div><div class="acts">'
-     +(vid?'<button class="btn g" data-p="'+f.id+'">▶ Play</button>':'')
-     +'<a class="btn" href="file/'+f.id+'" download>Save</a></div></div>'}).join('')
-   :'<div class="empty">'+(files.length?'No match.':'No files shared yet.<br>Add movies in the PC app.')+'</div>';
+    out+='<div class="card"><div class="ico">'+icon(f.name)+'</div><div class="name">'+esc(f.name)+'<div class="size">'+fmt(f.size)+'</div></div><div class="acts">'
+     +'<button class="btn g" data-p="'+f.id+'">▶ '+(vid?'Play':'Try')+'</button>'
+     +'<a class="btn" href="file/'+f.id+'" download>Save</a></div></div>'});
+  return out;
+}
+function draw(){
+  var h=cards(files,$('q').value.toLowerCase(),false);
+  $('list').innerHTML=h||'<div class="empty">'+(files.length?'No match.':'No files shared yet.<br>Add movies in the PC app.')+'</div>';
+  var hl=cards(lib,$('lq').value.toLowerCase(),true);
+  $('llist').innerHTML=hl||'<div class="empty">'+(lib.length?'No match.':'Library is empty.<br>Choose a movies folder in the PC app.')+'</div>';
   document.querySelectorAll('[data-p]').forEach(function(b){b.onclick=function(){
-    var f=files.filter(function(x){return x.id===b.dataset.p})[0];
+    var f=files.concat(lib).filter(function(x){return x.id===b.dataset.p})[0];
     $('pn').textContent=f.name;$('v').src='file/'+f.id+'?play=1';$('player').className='on';$('v').play().catch(function(){})}});
 }
-$('q').oninput=draw;
+$('q').oninput=draw;$('lq').oninput=draw;
 $('pc').onclick=function(){var v=$('v');v.pause();v.removeAttribute('src');v.load();$('player').className=''};
 var lastSig='';
-function load(){fetch('api').then(function(r){return r.json()}).then(function(l){
+function load(){Promise.all([fetch('api').then(function(r){return r.json()}),fetch('library').then(function(r){return r.json()})]).then(function(r){
   $('conn').textContent='● Connected';$('conn').className='dot';
-  var sig=JSON.stringify(l);if(sig!==lastSig){lastSig=sig;files=l;draw()}
+  var sig=JSON.stringify(r);if(sig!==lastSig){lastSig=sig;files=r[0];lib=r[1];draw()}
 }).catch(function(){$('conn').textContent='● Offline';$('conn').className='dot off'})}
 load();setInterval(load,4000);
 // uploads: 2 at a time, per-file progress/speed/cancel
