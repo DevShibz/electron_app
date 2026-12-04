@@ -56,11 +56,13 @@ function lanAddresses() {
 }
 
 class ShareServer {
-  constructor({ receiveDir, onEvent, token }) {
+  constructor({ receiveDir, onEvent, token, pairCode }) {
     this.files = new Map(); // id -> { id, path, name, size }
     this.receiveDir = receiveDir;
     this.onEvent = onEvent || (() => {});
     this.token = token || crypto.randomBytes(6).toString('hex');
+    this.pairCode = pairCode || String(100000 + crypto.randomInt(900000));
+    this._fails = [];
     this.httpsPort = 0;
     this.caPem = null;
     this.subMap = new Map(); // id -> absolute path of a subtitle file
@@ -193,6 +195,25 @@ class ShareServer {
   handle(req, res) {
     const url = new URL(req.url, 'http://x');
     const parts = url.pathname.split('/').filter(Boolean);
+    // --- unauthenticated routes used by the Android TV app ---
+    if (parts[0] === 'hello') {
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+      return res.end('{"app":"movieshare"}');
+    }
+    if (parts[0] === 'pair') {
+      const now = Date.now();
+      this._fails = this._fails.filter((t) => now - t < 60000);
+      if (this._fails.length >= 8) { res.writeHead(429); return res.end('Too many attempts'); }
+      if (url.searchParams.get('code') !== this.pairCode) { this._fails.push(now); res.writeHead(403); return res.end('Wrong code'); }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ path: `/${this.token}/` }));
+    }
+    if (parts[0] === 'tv.apk') {
+      const apk = path.join(__dirname, 'assets', 'MovieShare-TV.apk');
+      if (!fs.existsSync(apk)) { res.writeHead(404); return res.end('TV app not built'); }
+      res.writeHead(200, { 'Content-Type': 'application/vnd.android.package-archive', 'Content-Length': fs.statSync(apk).size, 'Content-Disposition': 'attachment; filename="MovieShare-TV.apk"' });
+      return fs.createReadStream(apk).pipe(res);
+    }
     if (parts[0] !== this.token) { res.writeHead(403); return res.end('Forbidden'); }
     const route = parts[1] || '';
     this.clients.set(req.socket.remoteAddress, Date.now());

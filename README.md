@@ -33,3 +33,10 @@ Output is in `dist/`.
 
 ## HTTPS (so the phone can install the app)
 The app also serves `https://<pc-ip>:8443/...` using a private certificate authority it creates on first run (stored in the app's data folder; the CA key never leaves the PC). One-time setup per phone: tap **📲 Install** on the phone page → download the certificate → install/trust it (steps are shown) → open the secure link → Install. Choose the **Secure (HTTPS)** address in the desktop app's dropdown to get a QR code for it.
+
+## Android TV app (APK)
+`src/assets/MovieShare-TV.apk` is a small TV app: **folders as the root → open a folder → pick a movie → Play**, which opens the movie in **VLC** (default; switch to "Ask every time" in Settings).
+- **Install on the TV (easiest):** install the free **Downloader** app on the TV, open it, and type the address shown in the PC app's **📺 Android TV app** panel (`http://<pc-ip>:8080/tv.apk`). Allow "install unknown apps" when asked.
+- **First run:** the TV app asks for the 6-digit code shown in the same PC panel, finds your PC on the network by itself, and remembers it.
+- Install **VLC for Android** on the TV (Play Store) — subtitles next to a movie are passed to VLC automatically.
+- Rebuild the APK (no Android Studio needed; JDK 17+): `tv-app/build.sh`

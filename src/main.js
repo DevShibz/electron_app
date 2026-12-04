@@ -18,9 +18,12 @@ async function createWindow() {
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 
   const cfg0 = readCfg();
-  if (!cfg0.token) { cfg0.token = require('crypto').randomBytes(6).toString('hex'); saveCfg(cfg0); }
+  if (!cfg0.token) cfg0.token = require('crypto').randomBytes(6).toString('hex');
+  if (!cfg0.pair) cfg0.pair = String(100000 + require('crypto').randomInt(900000));
+  saveCfg(cfg0);
   share = new ShareServer({
     token: cfg0.token,
+    pairCode: cfg0.pair,
     receiveDir: path.join(app.getPath('downloads'), 'MovieShare'),
     onEvent: (e) => win && !win.isDestroyed() && win.webContents.send('transfer', e)
   });
@@ -35,7 +38,7 @@ async function createWindow() {
 async function state() {
   const urls = share.urls();
   const qr = urls[0] ? await QRCode.toDataURL(urls[0], { width: 260, margin: 1 }) : null;
-  return { secureUrls: share.secureUrls(), local: `http://127.0.0.1:${share.port}/${share.token}/`, urls, qr, files: share.list(), receiveDir: share.receiveDir, libraryDir: share.libDir, library: share.libraryList() };
+  return { pairCode: share.pairCode, apkUrls: lanAddresses().map((ip) => `http://${ip}:${share.port}/tv.apk`), secureUrls: share.secureUrls(), local: `http://127.0.0.1:${share.port}/${share.token}/`, urls, qr, files: share.list(), receiveDir: share.receiveDir, libraryDir: share.libDir, library: share.libraryList() };
 }
 
 ipcMain.handle('state', state);

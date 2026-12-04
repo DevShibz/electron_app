@@ -14,6 +14,8 @@ function render(s) {
   if ([...s.urls, ...(s.secureUrls || [])].includes(cur)) sel.value = cur;
   updateQr();
   $('dir').textContent = s.receiveDir;
+  $('apk').textContent = (s.apkUrls || [])[0] || 'Connect to Wi-Fi first';
+  $('pair').textContent = s.pairCode || '';
   drawFiles();
   drawLib();
 }
