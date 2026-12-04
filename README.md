@@ -40,3 +40,10 @@ The app also serves `https://<pc-ip>:8443/...` using a private certificate autho
 - **First run:** the TV app asks for the 6-digit code shown in the same PC panel, finds your PC on the network by itself, and remembers it.
 - Install **VLC for Android** on the TV (Play Store) — subtitles next to a movie are passed to VLC automatically.
 - Rebuild the APK (no Android Studio needed; JDK 17+): `tv-app/build.sh`
+
+## Start with Windows (background)
+Build the installer on Windows with `npm run dist` and run `dist\Movie Share Setup *.exe`. The installed app:
+- starts automatically when you sign in to Windows, minimised to the **system tray** (no window), so phones/TV can connect right away;
+- keeps running when you close the window (tray icon → **Open Movie Share** / **Start with Windows** on/off / **Quit**);
+- only allows one copy at a time.
+`npm start` (development) doesn't register auto-start. The first time, Windows Firewall asks for permission — click **Allow** (private networks).
