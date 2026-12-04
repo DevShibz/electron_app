@@ -19,17 +19,4 @@ const drop = $('drop');
 ['dragleave', 'drop'].forEach((e) => document.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.remove('over'); }));
 document.addEventListener('drop', async (ev) => render(await api.addDropped(ev.dataTransfer.files)));
 
-const rows = {};
-api.onTransfer((t) => {
-  let r = rows[t.id];
-  if (!r) {
-    r = rows[t.id] = document.createElement('div'); r.className = 't';
-    r.innerHTML = '<div class="l"></div><progress max="1"></progress>';
-    $('transfers').prepend(r);
-  }
-  const arrow = t.dir === 'send' ? '⬆ Sending' : '⬇ Receiving';
-  r.querySelector('.l').textContent = `${t.finished ? (t.error ? '❌' : '✅') : arrow} ${t.name}`;
-  r.querySelector('progress').value = t.total ? t.done / t.total : 0;
-});
-
 api.state().then(render);
