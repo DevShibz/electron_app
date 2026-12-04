@@ -2,21 +2,32 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'">
 <title>Movie Share</title><link rel="stylesheet" href="styles.css"></head>
 <body>
+<div id="overlay">Drop to share</div>
 <div class="layout">
   <main>
-    <h1>🎬 Movie Share</h1>
-    <div id="drop" class="drop">Drag movies here or <button id="add">Browse…</button></div>
-    <h2>Shared files</h2>
-    <ul id="files"></ul>
+    <div class="head">
+      <h1>🎬 Movie Share</h1>
+      <div class="pills">
+        <span class="pill" id="dev">○ No device</span>
+        <span class="pill" id="speed" hidden></span>
+      </div>
+    </div>
+    <div id="drop" class="drop"><div class="big">⬇</div>Drag movies here<br><button id="add">Browse files…</button></div>
+    <div class="bar2">
+      <h2>Shared files <span id="count"></span></h2>
+      <input id="search" type="search" placeholder="Search…">
+    </div>
+    <div id="files"></div>
   </main>
   <aside>
-    <h2>Open on your phone</h2>
-    <p class="hint">Connect your phone to the <b>same Wi-Fi</b>, then scan:</p>
+    <h2>Connect your phone</h2>
+    <p class="hint">Same Wi-Fi, then scan:</p>
     <img id="qr" alt="QR code">
-    <div id="urls"></div>
-    <button id="recv">Open received files folder</button>
-    <p class="hint">Files sent from the phone are saved to:<br><span id="dir"></span></p>
+    <select id="urlsel"></select>
+    <div class="row2"><button id="copy">Copy link</button><button id="recv" class="alt">Received files</button></div>
+    <p class="hint">Phone uploads go to:<br><span id="dir"></span></p>
   </aside>
 </div>
+<div id="toasts"></div>
 <script src="renderer.js"></script>
 </body></html>

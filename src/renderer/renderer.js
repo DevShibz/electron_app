@@ -1,22 +1,77 @@
 const $ = (id) => document.getElementById(id);
-const fmt = (n) => (n > 1e9 ? (n / 1e9).toFixed(2) + ' GB' : (n / 1e6).toFixed(1) + ' MB');
-const esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+const fmt = (n) => (n >= 1e9 ? (n / 1e9).toFixed(2) + ' GB' : n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB');
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const icon = (n) => /\.(mp4|mkv|avi|mov|m4v|webm)$/i.test(n) ? '🎞️' : /\.(mp3|m4a|wav)$/i.test(n) ? '🎵' : /\.srt$/i.test(n) ? '💬' : '📄';
+
+let S = { urls: [], files: [] };
 
 function render(s) {
+  S = s;
   if (s.qr) $('qr').src = s.qr;
-  $('urls').innerHTML = s.urls.length ? s.urls.map(esc).join('<br>') : 'No network found. Connect to Wi-Fi.';
+  const sel = $('urlsel'), cur = sel.value;
+  sel.innerHTML = s.urls.map((u) => `<option>${esc(u)}</option>`).join('') || '<option>No network — connect to Wi-Fi</option>';
+  if (s.urls.includes(cur)) sel.value = cur;
   $('dir').textContent = s.receiveDir;
-  $('files').innerHTML = s.files.length
-    ? s.files.map((f) => `<li><span class="n">${esc(f.name)}</span><span class="s">${fmt(f.size)}</span><button data-id="${f.id}">Remove</button></li>`).join('')
-    : '<li><span class="s">Nothing shared yet.</span></li>';
-  document.querySelectorAll('#files button').forEach((b) => (b.onclick = async () => render(await api.remove(b.dataset.id))));
+  drawFiles();
+}
+
+function drawFiles() {
+  const q = $('search').value.toLowerCase();
+  const l = S.files.filter((f) => f.name.toLowerCase().includes(q));
+  $('count').textContent = S.files.length ? `(${S.files.length})` : '';
+  $('files').innerHTML = l.length
+    ? l.map((f) => `<div class="card"><div class="ico">${icon(f.name)}</div><div class="n">${esc(f.name)}<small>${fmt(f.size)}</small></div>
+        <button class="alt" data-copy="${f.id}">Copy link</button><button class="alt del" data-del="${f.id}">✕</button></div>`).join('')
+    : `<div class="empty">${S.files.length ? 'No match.' : 'Nothing shared yet — drop movies above.'}</div>`;
+  document.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => render(await api.remove(b.dataset.del))));
+  document.querySelectorAll('[data-copy]').forEach((b) => (b.onclick = () => {
+    navigator.clipboard.writeText($('urlsel').value + 'file/' + b.dataset.copy); toast('Link copied');
+  }));
+}
+
+function toast(msg, opts = {}) {
+  const t = document.createElement('div');
+  t.className = 'toast' + (opts.err ? ' err' : ''); t.textContent = msg;
+  if (opts.path) { t.title = 'Click to show in folder'; t.onclick = () => api.showItem(opts.path); }
+  $('toasts').appendChild(t);
+  setTimeout(() => t.remove(), opts.path ? 6000 : 2500);
 }
 
 $('add').onclick = async () => render(await api.addFiles());
 $('recv').onclick = () => api.openReceived();
-const drop = $('drop');
-['dragenter', 'dragover'].forEach((e) => document.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.add('over'); }));
-['dragleave', 'drop'].forEach((e) => document.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.remove('over'); }));
-document.addEventListener('drop', async (ev) => render(await api.addDropped(ev.dataTransfer.files)));
+$('copy').onclick = () => { navigator.clipboard.writeText($('urlsel').value); toast('Link copied'); };
+$('search').oninput = drawFiles;
+
+// drag & drop with full-window overlay
+let depth = 0;
+document.addEventListener('dragenter', (e) => { e.preventDefault(); depth++; $('overlay').classList.add('on'); });
+document.addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; $('overlay').classList.remove('on'); } });
+document.addEventListener('dragover', (e) => e.preventDefault());
+document.addEventListener('drop', async (e) => {
+  e.preventDefault(); depth = 0; $('overlay').classList.remove('on');
+  if (e.dataTransfer.files.length) { render(await api.addDropped(e.dataTransfer.files)); toast(`Added ${e.dataTransfer.files.length} file(s)`); }
+});
+
+// live status: connected devices + combined speed (no per-transfer list)
+const prog = {}; let bytes = 0, lastBytes = 0;
+api.onTransfer((t) => {
+  if (t.type === 'clients') {
+    $('dev').textContent = t.count ? `● ${t.count} device${t.count > 1 ? 's' : ''} connected` : '○ No device';
+    $('dev').className = 'pill' + (t.count ? ' on' : '');
+    return;
+  }
+  const prev = prog[t.id] || 0; bytes += t.done - prev; prog[t.id] = t.done;
+  if (t.finished) {
+    delete prog[t.id];
+    if (t.error) toast(`Failed: ${t.name}`, { err: true });
+    else if (t.dir === 'recv') toast(`✅ Received ${t.name} — click to show`, { path: t.path });
+  }
+});
+setInterval(() => {
+  const rate = (bytes - lastBytes) / 0.5; lastBytes = bytes;
+  const busy = Object.keys(prog).length > 0;
+  $('speed').hidden = !busy;
+  if (busy) { $('speed').textContent = `⚡ ${fmt(rate)}/s`; $('speed').className = 'pill sp'; }
+}, 500);
 
 api.state().then(render);

@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('api', {
   addFiles: () => ipcRenderer.invoke('add-files'),
   addDropped: (files) => ipcRenderer.invoke('add-dropped', [...files].map((f) => webUtils.getPathForFile(f))),
   remove: (id) => ipcRenderer.invoke('remove', id),
+  showItem: (f) => ipcRenderer.invoke('show-item', f),
   openReceived: () => ipcRenderer.invoke('open-received'),
   onTransfer: (cb) => ipcRenderer.on('transfer', (_e, d) => cb(d))
 });

@@ -37,6 +37,7 @@ ipcMain.handle('add-files', async () => {
 });
 ipcMain.handle('add-dropped', async (_e, paths) => { share.addFiles(paths); return state(); });
 ipcMain.handle('remove', async (_e, id) => { share.removeFile(id); return state(); });
+ipcMain.handle('show-item', (_e, f) => shell.showItemInFolder(f));
 ipcMain.handle('open-received', () => { require('fs').mkdirSync(share.receiveDir, { recursive: true }); shell.openPath(share.receiveDir); });
 
 app.whenReady().then(createWindow);

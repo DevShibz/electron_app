@@ -33,6 +33,7 @@ class ShareServer {
     this.server = null;
     this.port = 0;
     this._last = {};
+    this.clients = new Map();
   }
 
   emit(e) {
@@ -74,17 +75,22 @@ class ShareServer {
         });
         this.server.listen(p, '0.0.0.0', () => { this.port = this.server.address().port; resolve(this.port); });
       };
+      this.timer = setInterval(() => {
+        const n = [...this.clients.values()].filter((t) => Date.now() - t < 12000).length;
+        this.onEvent({ type: 'clients', count: n });
+      }, 3000);
       listen(port);
     });
   }
 
-  stop() { return new Promise((r) => this.server ? this.server.close(() => r()) : r()); }
+  stop() { clearInterval(this.timer); return new Promise((r) => this.server ? this.server.close(() => r()) : r()); }
 
   handle(req, res) {
     const url = new URL(req.url, 'http://x');
     const parts = url.pathname.split('/').filter(Boolean);
     if (parts[0] !== this.token) { res.writeHead(403); return res.end('Forbidden'); }
     const route = parts[1] || '';
+    this.clients.set(req.socket.remoteAddress, Date.now());
 
     if (req.method === 'GET' && route === '') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
@@ -138,73 +144,150 @@ class ShareServer {
     fs.mkdirSync(this.receiveDir, { recursive: true });
     let dest = path.join(this.receiveDir, name);
     const { name: base, ext } = path.parse(name);
-    for (let n = 1; fs.existsSync(dest); n++) dest = path.join(this.receiveDir, `${base} (${n})${ext}`);
+    // Atomically reserve a unique filename (concurrent same-name uploads must not collide)
+    let fd;
+    for (let n = 1; ; n++) {
+      try { fd = fs.openSync(dest, 'wx'); break; } catch (e) {
+        if (e.code !== 'EEXIST') throw e;
+        dest = path.join(this.receiveDir, `${base} (${n})${ext}`);
+      }
+    }
     const total = parseInt(req.headers['content-length'] || '0', 10);
     const tid = crypto.randomBytes(4).toString('hex');
     let got = 0;
     req.on('data', (c) => { got += c.length; this.emit({ type: 'progress', dir: 'recv', id: tid, name, done: got, total }); });
-    pipeline(req, fs.createWriteStream(dest, { highWaterMark: 4 << 20 }), (err) => {
-      this.emit({ type: 'progress', dir: 'recv', id: tid, name, done: got, total, finished: true, error: !!err });
+    pipeline(req, fs.createWriteStream(dest, { fd, highWaterMark: 4 << 20 }), (err) => {
+      this.emit({ type: 'progress', dir: 'recv', id: tid, name, done: got, total, finished: true, error: !!err, path: dest });
       if (err) { fs.unlink(dest, () => {}); res.writeHead(500); return res.end('Failed'); }
       res.writeHead(200, { 'Content-Type': 'application/json' }); res.end('{"ok":true}');
     });
   }
 }
 
-const PHONE_PAGE = `<!doctype html><html><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+const PHONE_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
 <title>Movie Share</title>
 <style>
-body{font-family:system-ui,sans-serif;margin:0;background:#0f1115;color:#eee}
-header{padding:16px;background:#1a1d24;font-size:20px;font-weight:600}
-.item{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid #222}
-.name{flex:1;word-break:break-all}.size{color:#8a93a3;font-size:13px}
-a.btn,button,label.btn{background:#3b82f6;color:#fff;border:0;border-radius:8px;padding:10px 14px;text-decoration:none;font-size:15px}
-a.play{background:#10b981}
-section{padding:16px}
-progress{width:100%}
-#empty{padding:24px;color:#8a93a3}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--bg:#0f1115;--card:#1a1d24;--line:#262b36;--tx:#eef0f5;--mut:#8a93a3;--blue:#3b82f6;--green:#10b981;--red:#ef4444}
+@media (prefers-color-scheme:light){:root{--bg:#f4f5f8;--card:#fff;--line:#e3e5ea;--tx:#111;--mut:#667085}}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--tx);
+ padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.wrap{max-width:760px;margin:0 auto}
+header{position:sticky;top:0;z-index:5;background:var(--card);padding:max(12px,env(safe-area-inset-top)) 16px 0;box-shadow:0 1px 0 var(--line)}
+.top{display:flex;align-items:center;justify-content:space-between;font-size:clamp(18px,5vw,22px);font-weight:700}
+.dot{font-size:12px;font-weight:500;color:var(--green)}.dot.off{color:var(--red)}
+.tabs{display:flex;margin-top:8px}
+.tab{flex:1;text-align:center;padding:12px 0;font-size:15px;font-weight:600;color:var(--mut);border-bottom:3px solid transparent;cursor:pointer}
+.tab.on{color:var(--blue);border-color:var(--blue)}
+.pane{display:none;padding:14px 16px 40px}.pane.on{display:block}
+input.s{width:100%;padding:12px 14px;font-size:16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--tx);margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.ico{width:46px;height:46px;border-radius:10px;background:#3b82f622;display:grid;place-items:center;font-size:24px;flex:none}
+.name{flex:1 1 150px;min-width:0;word-break:break-word;font-size:15px;font-weight:500}
+.size{color:var(--mut);font-size:13px;margin-top:2px;font-weight:400}
+.acts{display:flex;gap:8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:72px;padding:0 16px;border:0;border-radius:10px;background:var(--blue);color:#fff;font-size:15px;font-weight:600;text-decoration:none;cursor:pointer}
+.btn.g{background:var(--green)}.btn.x{background:#7f8796;min-width:44px;padding:0 10px}
+.btn:active{transform:scale(.96)}
+@media (max-width:420px){.acts{width:100%}.acts .btn{flex:1}}
+.pick{display:block;text-align:center;border:2px dashed var(--blue);border-radius:16px;padding:34px 16px;color:var(--blue);font-size:18px;font-weight:700;cursor:pointer;background:#3b82f610}
+.tip{color:var(--mut);font-size:13px;line-height:1.5;margin:12px 0}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:8px;width:100%}
+.bar i{display:block;height:100%;width:0;background:var(--blue);transition:width .2s}
+.bar i.ok{background:var(--green)}.bar i.bad{background:var(--red)}
+.meta{display:flex;justify-content:space-between;color:var(--mut);font-size:12px;margin-top:4px;width:100%}
+.empty{text-align:center;color:var(--mut);padding:40px 10px}
+#total{position:sticky;bottom:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-top:12px;display:none;font-size:14px}
+#player{position:fixed;inset:0;background:#000e;z-index:20;display:none;flex-direction:column;justify-content:center}
+#player.on{display:flex}
+#player video{width:100%;max-height:80vh;background:#000}
+#player .pt{color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:30}
+#toast.on{opacity:1}
 </style></head><body>
-<header>🎬 Movie Share</header>
-<div id="list"></div>
-<section><h3>Send to PC (original quality)</h3>
-<label class="btn">Choose files<input id="f" type="file" multiple hidden></label>
-<p class="size">Tip (iPhone): after tapping, pick <b>Choose Files</b> (Files app) or, in Photos, tap <b>Options → Current</b> + <b>All Photos Data</b>. This sends the untouched originals; the default can convert/compress videos.</p>
-<div id="total"></div><div id="up"></div></section>
+<header><div class="wrap">
+ <div class="top"><span>🎬 Movie Share</span><span class="dot" id="conn">● Connected</span></div>
+ <div class="tabs"><div class="tab on" data-t="get">⬇ From PC</div><div class="tab" data-t="send">⬆ To PC</div></div>
+</div></header>
+<div class="wrap">
+ <div class="pane on" id="get">
+  <input class="s" id="q" type="search" placeholder="Search movies…" autocomplete="off">
+  <div id="list"></div>
+ </div>
+ <div class="pane" id="send">
+  <label class="pick">＋ Choose files to send<input id="f" type="file" multiple hidden></label>
+  <p class="tip"><b>Original quality (iPhone):</b> pick <b>Choose Files</b> (Files app), or in Photos tap <b>Options → Current</b> and turn on <b>All Photos Data</b>. The default can compress videos.</p>
+  <div id="up"></div>
+  <div id="total"></div>
+ </div>
+</div>
+<div id="player"><div class="pt"><span id="pn" style="word-break:break-word"></span><button class="btn x" id="pc">✕</button></div><video id="v" controls playsinline></video></div>
+<div id="toast"></div>
 <script>
-const fmt=n=>n>1e9?(n/1e9).toFixed(2)+' GB':(n/1e6).toFixed(1)+' MB';
-fetch('api').then(r=>r.json()).then(l=>{
-  const el=document.getElementById('list');
-  if(!l.length){el.innerHTML='<div id="empty">No files shared yet.</div>';return}
-  el.innerHTML=l.map(f=>'<div class="item"><div class="name">'+f.name.replace(/</g,'&lt;')+'<div class="size">'+fmt(f.size)+'</div></div>'
-   +'<a class="btn play" href="file/'+f.id+'?play=1">Play</a><a class="btn" href="file/'+f.id+'" download>Save</a></div>').join('');
-});
-// Upload queue: 2 at a time. Many parallel uploads over Wi-Fi are slower than a few.
-let queue=[],active=0,doneBytes=0,allBytes=0,wake=null;
-const MAX=2;
-function updTotal(){document.getElementById('total').textContent=allBytes?('Total: '+fmt(doneBytes)+' / '+fmt(allBytes)):''}
-function next(){
-  while(active<MAX&&queue.length){
-    const {file,row}=queue.shift();active++;
-    const x=new XMLHttpRequest();x.open('POST','upload?name='+encodeURIComponent(file.name));
-    let last=0;
-    x.upload.onprogress=p=>{row.querySelector('progress').value=p.loaded/p.total;doneBytes+=p.loaded-last;last=p.loaded;updTotal()};
-    const fin=ok=>{row.firstChild.textContent=(ok?'✅ ':'❌ ')+file.name;active--;
-      if(ok){doneBytes+=file.size-last;updTotal()}
-      if(!queue.length&&!active&&wake){wake.release();wake=null}next()};
-    x.onload=()=>fin(x.status===200);x.onerror=()=>fin(false);
-    x.send(file);
-  }
+var $=function(i){return document.getElementById(i)};
+function fmt(n){return n>=1e9?(n/1e9).toFixed(2)+' GB':n>=1e6?(n/1e6).toFixed(1)+' MB':Math.max(1,Math.round(n/1e3))+' KB'}
+function esc(s){return s.replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function toast(m){var t=$('toast');t.textContent=m;t.className='on';clearTimeout(t._h);t._h=setTimeout(function(){t.className=''},2200)}
+function icon(n){return /\.(mp4|mkv|avi|mov|m4v|webm)$/i.test(n)?'🎞️':/\.(mp3|m4a|wav)$/i.test(n)?'🎵':/\.(jpg|jpeg|png|heic)$/i.test(n)?'🖼️':/\.srt$/i.test(n)?'💬':'📄'}
+// tabs
+document.querySelectorAll('.tab').forEach(function(t){t.onclick=function(){
+  document.querySelectorAll('.tab').forEach(function(x){x.classList.toggle('on',x===t)});
+  document.querySelectorAll('.pane').forEach(function(p){p.classList.toggle('on',p.id===t.dataset.t)})}});
+// file list (auto-refreshes so files added on the PC appear live)
+var files=[];
+function draw(){
+  var q=$('q').value.toLowerCase(),l=files.filter(function(f){return f.name.toLowerCase().indexOf(q)>-1});
+  $('list').innerHTML=l.length?l.map(function(f){
+    var vid=/\.(mp4|m4v|mov|webm)$/i.test(f.name);
+    return '<div class="card"><div class="ico">'+icon(f.name)+'</div><div class="name">'+esc(f.name)+'<div class="size">'+fmt(f.size)+'</div></div><div class="acts">'
+     +(vid?'<button class="btn g" data-p="'+f.id+'">▶ Play</button>':'')
+     +'<a class="btn" href="file/'+f.id+'" download>Save</a></div></div>'}).join('')
+   :'<div class="empty">'+(files.length?'No match.':'No files shared yet.<br>Add movies in the PC app.')+'</div>';
+  document.querySelectorAll('[data-p]').forEach(function(b){b.onclick=function(){
+    var f=files.filter(function(x){return x.id===b.dataset.p})[0];
+    $('pn').textContent=f.name;$('v').src='file/'+f.id+'?play=1';$('player').className='on';$('v').play().catch(function(){})}});
 }
-document.getElementById('f').onchange=async e=>{
-  try{if(navigator.wakeLock&&!wake)wake=await navigator.wakeLock.request('screen')}catch{}
-  for(const file of e.target.files){
-    const row=document.createElement('div');row.innerHTML=file.name+'<progress max="1" value="0"></progress>';
-    document.getElementById('up').appendChild(row);
-    allBytes+=file.size;queue.push({file,row});
-  }
-  e.target.value='';updTotal();next();
-};
+$('q').oninput=draw;
+$('pc').onclick=function(){var v=$('v');v.pause();v.removeAttribute('src');v.load();$('player').className=''};
+var lastSig='';
+function load(){fetch('api').then(function(r){return r.json()}).then(function(l){
+  $('conn').textContent='● Connected';$('conn').className='dot';
+  var sig=JSON.stringify(l);if(sig!==lastSig){lastSig=sig;files=l;draw()}
+}).catch(function(){$('conn').textContent='● Offline';$('conn').className='dot off'})}
+load();setInterval(load,4000);
+// uploads: 2 at a time, per-file progress/speed/cancel
+var queue=[],active=0,doneB=0,allB=0,wake=null,MAX=2;
+function updTotal(){var t=$('total');if(!allB){t.style.display='none';return}t.style.display='block';
+  t.innerHTML='<b>Total:</b> '+fmt(doneB)+' / '+fmt(allB)+'<div class="bar"><i style="width:'+(doneB/allB*100)+'%"></i></div>'}
+function next(){
+  while(active<MAX&&queue.length){(function(job){
+    var file=job.file,row=job.row,bar=row.querySelector('i'),sp=row.querySelector('.sp'),st=row.querySelector('.st'),can=row.querySelector('button');
+    active++;var x=new XMLHttpRequest(),last=0,t0=Date.now(),finished=false;
+    x.open('POST','upload?name='+encodeURIComponent(file.name));
+    x.upload.onprogress=function(p){doneB+=p.loaded-last;last=p.loaded;bar.style.width=(p.loaded/p.total*100)+'%';
+      sp.textContent=fmt(p.loaded/Math.max(.5,(Date.now()-t0)/1000))+'/s';st.textContent=Math.round(p.loaded/p.total*100)+'%';updTotal()};
+    function fin(ok,msg){if(finished)return;finished=true;active--;
+      if(ok){doneB+=file.size-last;bar.style.width='100%'}else{allB-=file.size-last;doneB-=last}
+      bar.className=ok?'ok':'bad';st.textContent=msg;sp.textContent='';can.style.display='none';
+      if(ok)toast('✅ Sent '+file.name);updTotal();
+      if(!queue.length&&!active&&wake){wake.release();wake=null}next()}
+    x.onload=function(){fin(x.status===200,x.status===200?'Done ✓':'Failed')};
+    x.onerror=function(){fin(false,'Failed')};
+    can.onclick=function(){x.abort();fin(false,'Cancelled')};
+    x.send(file)})(queue.shift())}
+}
+$('f').onchange=async function(e){
+  try{if(navigator.wakeLock&&!wake)wake=await navigator.wakeLock.request('screen')}catch(_){}
+  Array.prototype.forEach.call(e.target.files,function(file){
+    var row=document.createElement('div');row.className='card';
+    row.innerHTML='<div class="ico">'+icon(file.name)+'</div><div class="name">'+esc(file.name)+'<div class="size">'+fmt(file.size)+'</div></div><button class="btn x">✕</button>'
+     +'<div style="width:100%"><div class="bar"><i></i></div><div class="meta"><span class="st">Waiting…</span><span class="sp"></span></div></div>';
+    $('up').appendChild(row);allB+=file.size;
+    queue.push({file:file,row:row})});
+  e.target.value='';updTotal();next()};
 </script></body></html>`;
 
 module.exports = { ShareServer, lanAddresses };

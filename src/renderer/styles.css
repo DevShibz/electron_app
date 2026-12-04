@@ -1,18 +1,39 @@
 *{box-sizing:border-box}
-body{margin:0;font-family:Segoe UI,system-ui,sans-serif;background:#0f1115;color:#e8eaf0}
+body{margin:0;font-family:Segoe UI,system-ui,sans-serif;background:#0f1115;color:#e8eaf0;overflow:hidden}
 .layout{display:flex;height:100vh}
-main{flex:1;padding:20px;overflow:auto}
-aside{width:300px;background:#1a1d24;padding:20px;text-align:center;overflow:auto}
-h1{margin:0 0 16px}h2{font-size:15px;color:#9aa3b5;margin:20px 0 8px;text-transform:uppercase;letter-spacing:.05em}
-button{background:#3b82f6;color:#fff;border:0;border-radius:6px;padding:8px 14px;cursor:pointer;font-size:14px}
-button:hover{background:#2563eb}
-.drop{border:2px dashed #3a4050;border-radius:12px;padding:36px;text-align:center;color:#9aa3b5}
-.drop.over{border-color:#3b82f6;background:#1a2233}
-ul{list-style:none;padding:0;margin:0}
-li{display:flex;align-items:center;gap:10px;padding:10px;background:#1a1d24;border-radius:8px;margin-bottom:6px}
-li .n{flex:1;word-break:break-all}li .s{color:#9aa3b5;font-size:13px}
-li button{background:#3a4050;padding:4px 10px}
-#qr{background:#fff;border-radius:8px;margin:8px 0;max-width:100%}
-#urls{font-family:Consolas,monospace;font-size:12px;word-break:break-all;color:#60a5fa;margin-bottom:16px}
-.hint{color:#9aa3b5;font-size:13px}
-.t{margin-bottom:8px;font-size:13px}.t progress{width:100%;height:8px}
+main{flex:1;padding:20px 24px;overflow:auto;min-width:0}
+aside{width:300px;background:#1a1d24;padding:20px;text-align:center;overflow:auto;border-left:1px solid #262b36}
+.head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:10px;flex-wrap:wrap}
+h1{margin:0;font-size:24px}
+h2{font-size:13px;color:#9aa3b5;margin:0;text-transform:uppercase;letter-spacing:.06em}
+.pills{display:flex;gap:8px}
+.pill{background:#1a1d24;border:1px solid #262b36;border-radius:20px;padding:5px 12px;font-size:13px;color:#9aa3b5;transition:.2s}
+.pill.on{color:#10b981;border-color:#10b98155;background:#10b98115}
+.pill.sp{color:#60a5fa;border-color:#3b82f655;background:#3b82f615}
+button{background:#3b82f6;color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px;transition:.15s}
+button:hover{background:#2563eb}button:active{transform:scale(.96)}
+button.alt,.card button.alt{background:#2c3342}button.alt:hover{background:#3a4254}
+button.del:hover{background:#ef4444}
+.drop{border:2px dashed #3a4050;border-radius:14px;padding:26px;text-align:center;color:#9aa3b5;transition:.2s;line-height:1.9}
+.drop .big{font-size:30px;opacity:.7}
+.drop.over{border-color:#3b82f6;background:#1a2233;transform:scale(1.01)}
+#overlay{position:fixed;inset:0;z-index:50;background:#3b82f6cc;display:none;place-items:center;font-size:32px;font-weight:700;pointer-events:none}
+#overlay.on{display:grid}
+.bar2{display:flex;justify-content:space-between;align-items:center;margin:22px 0 10px;gap:10px}
+input,select{background:#1a1d24;color:#e8eaf0;border:1px solid #262b36;border-radius:8px;padding:7px 10px;font-size:14px;outline:none}
+input:focus,select:focus{border-color:#3b82f6}
+select{width:100%;margin:8px 0;font-family:Consolas,monospace;font-size:12px}
+.card{display:flex;align-items:center;gap:12px;padding:10px 12px;background:#1a1d24;border:1px solid #262b36;border-radius:12px;margin-bottom:8px;animation:in .25s}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+.card:hover{border-color:#3b82f666}
+.ico{width:42px;height:42px;border-radius:10px;background:#3b82f622;display:grid;place-items:center;font-size:22px;flex:none}
+.n{flex:1;min-width:0;word-break:break-word}.n small{display:block;color:#9aa3b5;font-size:12px;margin-top:2px}
+.card button{padding:6px 11px;font-size:13px}
+.empty{text-align:center;color:#6b7385;padding:30px}
+#qr{background:#fff;border-radius:10px;margin:6px 0;max-width:100%}
+.row2{display:flex;gap:8px;margin:8px 0 14px}.row2 button{flex:1;padding:8px 6px;font-size:13px}
+.hint{color:#9aa3b5;font-size:13px}#dir{word-break:break-all;font-size:12px}
+#toasts{position:fixed;right:316px;bottom:16px;display:flex;flex-direction:column;gap:8px;z-index:60;align-items:flex-end}
+.toast{background:#262b36;border:1px solid #3a4050;border-left:4px solid #10b981;padding:10px 14px;border-radius:10px;font-size:13px;cursor:pointer;animation:in .25s;max-width:340px;word-break:break-all}
+.toast.err{border-left-color:#ef4444}
+@media (max-width:760px){.layout{flex-direction:column-reverse}aside{width:100%;border:0}#toasts{right:16px}}
