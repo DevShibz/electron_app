@@ -37,7 +37,7 @@ function drawLib() {
   const grad = (s) => `background:linear-gradient(135deg,hsl(${hue(s)},55%,34%),hsl(${(hue(s) + 40) % 360},60%,14%))`;
   const hasT = (f) => S.thumbs[f.id] || f.thumb;
   const bgOf = (f) => hasT(f) ? `background-image:url(${S.thumbs[f.id] || S.local + 'thumb/' + f.id})` : grad(f.name);
-  const mv = (f) => `<div class="mv" data-play="${f.id}"><div class="th" style="${bgOf(f)}">${hasT(f) ? '' : esc(ini(f.name))}</div>
+  const mv = (f) => `<div class="mv" data-play="${f.id}"><div class="th" style="${bgOf(f)}"></div>
       <div class="mi"><div class="mt">${esc(nice(f.name))}</div><div class="ms">${fmt(f.size)}${f.subs && f.subs.length ? ' · CC' : ''}</div></div>
       <button class="alt" data-lcopy="${f.id}" title="Copy link">🔗</button><button class="pbtn">▶ Play</button></div>`;
   const rootN = { kids: {}, movies: [], n: 0, size: 0, cover: null };
@@ -51,14 +51,14 @@ function drawLib() {
   const walk = (node, p, depth, solo) => Object.keys(node.kids).sort().map((k) => {
     const c = node.kids[k], key = p + '/' + k, sub = Object.keys(c.kids).length;
     const open = q || openF[key] === true || (openF[key] === undefined && solo && depth === 0);
-    return `<div class="acc${open ? ' open' : ''}" data-k="${esc(key)}"><button class="ah"><div class="cover" style="${c.cover && hasT(c.cover) ? bgOf(c.cover) : grad(k)}">${c.cover && hasT(c.cover) ? '' : '📁'}</div>
-      <div class="fi"><div class="fn">${esc(k)}</div><div class="fm">${c.n} movie${c.n > 1 ? 's' : ''}${sub ? ` · ${sub} folder${sub > 1 ? 's' : ''}` : ''} · ${fmt(c.size)}</div></div><span class="chev">▼</span></button>
+    return `<div class="acc${open ? ' open' : ''}" data-k="${esc(key)}"><button class="ah"><div class="stack"><div class="cover" style="${c.cover && hasT(c.cover) ? bgOf(c.cover) : grad(k)}">${c.cover && hasT(c.cover) ? '' : '📁'}</div></div>
+      <div class="fi"><div class="fn">${esc(k)}</div><div class="fm">${c.n} movie${c.n > 1 ? 's' : ''}${sub ? ` · ${sub} folder${sub > 1 ? 's' : ''}` : ''} · ${fmt(c.size)}</div></div><span class="chev"></span></button>
       <div class="ab"><div class="abi"><div class="abp">${walk(c, key, depth + 1, false)}</div></div></div></div>`;
   }).join('') + node.movies.map(mv).join('');
   let out = !keys0.length ? rootN.movies.map(mv).join('') : walk({ kids: rootN.kids, movies: [] }, '', 0, keys0.length === 1 && !rootN.movies.length);
   if (keys0.length && rootN.movies.length) {
     const open = q || openF['/__other'] === true;
-    out += `<div class="acc${open ? ' open' : ''}" data-k="/__other"><button class="ah"><div class="cover" style="${grad('Other')}">🎬</div><div class="fi"><div class="fn">Other movies</div><div class="fm">${rootN.movies.length} movie${rootN.movies.length > 1 ? 's' : ''}</div></div><span class="chev">▼</span></button><div class="ab"><div class="abi"><div class="abp">${rootN.movies.map(mv).join('')}</div></div></div></div>`;
+    out += `<div class="acc${open ? ' open' : ''}" data-k="/__other"><button class="ah"><div class="stack"><div class="cover" style="${grad('Other')}">🎬</div></div><div class="fi"><div class="fn">Other movies</div><div class="fm">${rootN.movies.length} movie${rootN.movies.length > 1 ? 's' : ''}</div></div><span class="chev"></span></button><div class="ab"><div class="abi"><div class="abp">${rootN.movies.map(mv).join('')}</div></div></div></div>`;
   }
   $('lexp').textContent = '⇅ Expand all';
   $('libfiles').innerHTML = out || `<div class="empty">${all.length ? 'No match.' : 'No videos found in this folder. Click Change… to pick your movies folder.'}</div>`;

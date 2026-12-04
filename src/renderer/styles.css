@@ -54,21 +54,27 @@ button.play{background:#10b981}button.play:hover{background:#059669}
 .code{font-size:30px;font-weight:700;letter-spacing:.2em;color:#10b981;margin:4px 0}
 .acc[open]>summary::before{transform:rotate(90deg)}
 .tools{display:flex;gap:8px;align-items:center}
-.acc{margin-bottom:12px;background:#1a1d24;border:1px solid #262b36;border-radius:16px;overflow:hidden;transition:border-color .3s}
-.acc.open{border-color:#e5091466}
-.ah{display:flex;align-items:center;gap:14px;width:100%;background:none;border-radius:0;color:#e8eaf0;padding:10px 16px 10px 10px;text-align:left;font:inherit}
-.ah:hover{background:#ffffff08}
-.cover{width:64px;height:64px;border-radius:12px;flex:none;background-size:cover;background-position:center;display:grid;place-items:center;font-size:26px}
-.acc .acc .cover{width:44px;height:44px;font-size:20px;border-radius:10px}
-.ah .fi{flex:1;min-width:0}.ah .fn{font-size:16px;font-weight:700}.ah .fm{color:#9aa3b5;font-size:12px;margin-top:3px}
-.chev{width:28px;height:28px;border-radius:50%;background:#ffffff14;display:grid;place-items:center;font-size:11px;transition:transform .3s,background .3s}
-.acc.open>.ah .chev{transform:rotate(180deg);background:#e50914}
+.stack{position:relative;width:128px;aspect-ratio:16/9;flex:none;margin:0 6px 12px 0}
+.stack::before,.stack::after{content:'';position:absolute;border-radius:6px;z-index:0}
+.stack::before{left:8px;right:8px;bottom:-6px;height:100%;background:#333}
+.stack::after{left:16px;right:16px;bottom:-12px;height:100%;background:#262626}
+.cover{position:absolute;inset:0;z-index:1;border-radius:6px;background-size:cover;background-position:center;display:grid;place-items:center;font-size:28px}
+.acc .acc .stack{width:104px}
+.acc{margin-bottom:6px}
+.ah{display:flex;align-items:center;gap:16px;width:100%;background:none;border-radius:8px;color:#fff;padding:8px 10px;text-align:left;font:inherit}
+.ah:hover{background:#ffffff0a}
+.ah .fi{flex:1;min-width:0}.ah .fn{font-size:17px;font-weight:700}.ah .fm{color:#b3b3b3;font-size:13px;margin-top:4px}
+.chev{width:9px;height:9px;border-right:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(45deg);transition:transform .3s;margin:0 12px 4px 0;flex:none}
+.acc.open>.ah .chev{transform:rotate(225deg);margin-bottom:-2px}
 .ab{display:grid;grid-template-rows:0fr;transition:grid-template-rows .32s ease}
 .acc.open>.ab{grid-template-rows:1fr}
-.abi{overflow:hidden;min-height:0}.abp{padding:0 10px 10px}.abp .acc{background:#ffffff08;margin-top:8px}
-.mv{display:flex;align-items:center;gap:14px;padding:8px;border-radius:12px;cursor:pointer;transition:background .15s}
+.abi{overflow:hidden;min-height:0}
+.abp{padding:6px 0 8px 18px;margin-left:14px;border-left:2px solid #262626}
+.mv{display:flex;align-items:center;gap:16px;padding:7px 10px;border-radius:8px;cursor:pointer;transition:background .15s}
 .mv:hover{background:#ffffff0d}
-.mv .th{width:120px;aspect-ratio:16/9;border-radius:8px;flex:none;background-size:cover;background-position:center;display:grid;place-items:center;font-weight:800;color:#fff7;font-size:20px}
-.mv .mi{flex:1;min-width:0}.mv .mt{font-size:15px;font-weight:600;word-break:break-word}.mv .ms{color:#9aa3b5;font-size:12px;margin-top:3px}
-.mv .pbtn{background:#e50914;border-radius:20px;padding:8px 16px;font-weight:600}.mv .pbtn:hover{background:#c40812}
-.mv button{opacity:.85}.mv:hover button{opacity:1}
+.mv .th{position:relative;width:128px;aspect-ratio:16/9;border-radius:6px;flex:none;background-size:cover;background-position:center;display:grid;place-items:center}
+.mv .th::after{content:'▶';display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#0007;border:2px solid #fff;font-size:12px;padding-left:2px;color:#fff}
+.mv .mi{flex:1;min-width:0}.mv .mt{font-size:15px;font-weight:700;word-break:break-word}.mv .ms{color:#b3b3b3;font-size:13px;margin-top:4px}
+.mv button{opacity:.0;background:#262626;border:1px solid #444}.mv:hover button{opacity:1}
+.mv .pbtn{background:#fff;color:#000;border:0;font-weight:700;border-radius:6px;padding:8px 16px}
+#libp{background:#000;margin:-4px -8px;padding:12px 16px;border-radius:12px}
