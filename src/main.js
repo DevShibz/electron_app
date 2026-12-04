@@ -30,7 +30,7 @@ async function createWindow() {
 async function state() {
   const urls = share.urls();
   const qr = urls[0] ? await QRCode.toDataURL(urls[0], { width: 260, margin: 1 }) : null;
-  return { urls, qr, files: share.list(), receiveDir: share.receiveDir, libraryDir: share.libDir, library: share.libraryList() };
+  return { local: `http://127.0.0.1:${share.port}/${share.token}/`, urls, qr, files: share.list(), receiveDir: share.receiveDir, libraryDir: share.libDir, library: share.libraryList() };
 }
 
 ipcMain.handle('state', state);

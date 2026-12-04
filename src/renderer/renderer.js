@@ -25,9 +25,14 @@ function drawLib() {
   for (const f of l) {
     if (f.folder !== g) { g = f.folder; out += `<div class="grp">📁 ${esc(g || 'Movies')}</div>`; }
     out += `<div class="card"><div class="ico">${icon(f.name)}</div><div class="n">${esc(f.name)}<small>${fmt(f.size)}</small></div>
-      <button class="alt" data-lcopy="${f.id}">Copy link</button></div>`;
+      <button class="play" data-play="${f.id}">▶ Play</button><button class="alt" data-lcopy="${f.id}">Copy link</button></div>`;
   }
   $('libfiles').innerHTML = out || `<div class="empty">${all.length ? 'No match.' : 'No videos found in this folder. Click Change… to pick your movies folder.'}</div>`;
+  document.querySelectorAll('[data-play]').forEach((b) => (b.onclick = () => {
+    const f = all.find((x) => x.id === b.dataset.play);
+    $('pn').textContent = f.name; $('v').src = S.local + 'file/' + f.id + '?play=1'; $('player').classList.add('on');
+    $('v').onerror = () => toast('This format can\'t play here (try .mp4) — open it on your phone or in VLC', { err: true });
+  }));
   document.querySelectorAll('[data-lcopy]').forEach((b) => (b.onclick = () => { navigator.clipboard.writeText($('urlsel').value + 'file/' + b.dataset.lcopy + '?play=1'); toast('Link copied'); }));
 }
 
@@ -56,6 +61,8 @@ function toast(msg, opts = {}) {
 $('add').onclick = async () => render(await api.addFiles());
 $('recv').onclick = () => api.openReceived();
 $('copy').onclick = () => { navigator.clipboard.writeText($('urlsel').value); toast('Link copied'); };
+$('pc').onclick = () => { const v = $('v'); v.pause(); v.removeAttribute('src'); v.load(); $('player').classList.remove('on'); };
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('pc').click(); });
 $('search').oninput = drawFiles;
 $('lsearch').oninput = drawLib;
 $('libpick').onclick = async () => render(await api.pickLibrary());
@@ -64,7 +71,7 @@ document.querySelectorAll('.tab').forEach((t) => (t.onclick = () => {
   document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x === t));
   document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('on', p.id === t.dataset.t));
 }));
-setInterval(async () => { if (!document.hidden) { const s = await api.state(); S.library = s.library; S.libraryDir = s.libraryDir; drawLib(); } }, 8000);
+setInterval(async () => { if (!document.hidden) { const s = await api.state(); S.library = s.library; S.local = s.local; S.libraryDir = s.libraryDir; drawLib(); } }, 8000);
 
 // drag & drop with full-window overlay
 let depth = 0;

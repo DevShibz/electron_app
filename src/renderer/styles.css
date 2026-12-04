@@ -45,3 +45,7 @@ select{width:100%;margin:8px 0;font-family:Consolas,monospace;font-size:12px}
 .libbar{display:flex;align-items:center;gap:8px;background:#1a1d24;border:1px solid #262b36;border-radius:12px;padding:12px}
 .libbar .n{flex:1;min-width:0}.libbar small{display:block;color:#9aa3b5;font-size:12px;word-break:break-all;margin-top:2px}
 .grp{color:#9aa3b5;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin:14px 2px 8px}
+#player{position:fixed;inset:0;z-index:70;background:#000e;display:none;flex-direction:column;justify-content:center;padding:20px}
+#player.on{display:flex}#player video{width:100%;max-height:85vh;background:#000;border-radius:8px}
+#player .pt{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;word-break:break-all}
+button.play{background:#10b981}button.play:hover{background:#059669}

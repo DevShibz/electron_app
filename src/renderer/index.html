@@ -1,5 +1,5 @@
 <!doctype html><html><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; media-src http://127.0.0.1:*; style-src 'self' 'unsafe-inline'">
 <title>Movie Share</title><link rel="stylesheet" href="styles.css"></head>
 <body>
 <div id="overlay">Drop to share</div>
@@ -38,6 +38,7 @@
     <p class="hint">Phone uploads go to:<br><span id="dir"></span></p>
   </aside>
 </div>
+<div id="player"><div class="pt"><span id="pn"></span><button id="pc" class="alt">✕ Close</button></div><video id="v" controls autoplay></video></div>
 <div id="toasts"></div>
 <script src="renderer.js"></script>
 </body></html>
