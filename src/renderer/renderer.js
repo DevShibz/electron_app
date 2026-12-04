@@ -22,17 +22,27 @@ function render(s) {
 
 function updateQr() { const u = $('urlsel').value; if (u.startsWith('http')) api.qr(u).then((d) => ($('qr').src = d)); }
 
+const openF = {};
+document.addEventListener('toggle', (e) => { const d = e.target; if (d.classList && d.classList.contains('acc')) openF[d.dataset.k] = d.open; }, true);
+
 function drawLib() {
   const q = $('lsearch').value.toLowerCase();
   const all = S.library || [], l = all.filter((f) => f.name.toLowerCase().includes(q));
   $('libdir').textContent = S.libraryDir || 'Not set';
   $('libcount').textContent = all.length ? `(${all.length})` : '';
-  let g = null, out = '';
+  const rootN = { kids: {}, movies: [], n: 0 };
   for (const f of l) {
-    if (f.folder !== g) { g = f.folder; out += `<div class="grp">📁 ${esc(g || 'Movies')}</div>`; }
-    out += `<div class="card"><div class="ico">${icon(f.name)}</div><div class="n">${esc(f.name)}<small>${fmt(f.size)}</small></div>
-      <button class="play" data-play="${f.id}">▶ Play</button><button class="alt" data-lcopy="${f.id}">Copy link</button></div>`;
+    let n = rootN; rootN.n++;
+    if (f.folder) for (const part of f.folder.split(' / ')) { n = n.kids[part] || (n.kids[part] = { kids: {}, movies: [], n: 0 }); n.n++; }
+    n.movies.push(f);
   }
+  const movie = (f) => `<div class="card"><div class="ico">${icon(f.name)}</div><div class="n">${esc(f.name)}<small>${fmt(f.size)}</small></div>
+      <button class="play" data-play="${f.id}">▶ Play</button><button class="alt" data-lcopy="${f.id}">Copy link</button></div>`;
+  const walk = (node, p) => Object.keys(node.kids).sort().map((k) => {
+    const c = node.kids[k], key = p + '/' + k;
+    return `<details class="acc" data-k="${esc(key)}"${q || openF[key] ? ' open' : ''}><summary><span class="fn">📁 ${esc(k)}</span><span class="cnt">${c.n}</span></summary><div class="accb">${walk(c, key)}</div></details>`;
+  }).join('') + node.movies.map(movie).join('');
+  const out = walk(rootN, '');
   $('libfiles').innerHTML = out || `<div class="empty">${all.length ? 'No match.' : 'No videos found in this folder. Click Change… to pick your movies folder.'}</div>`;
   document.querySelectorAll('[data-play]').forEach((b) => (b.onclick = () => {
     const f = all.find((x) => x.id === b.dataset.play);

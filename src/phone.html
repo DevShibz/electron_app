@@ -42,6 +42,15 @@ input.s{width:100%;padding:12px 14px;font-size:16px;border-radius:12px;border:1p
 .bar i{display:block;height:100%;width:0;background:var(--blue);transition:width .2s}
 .bar i.ok{background:var(--green)}.bar i.bad{background:var(--red)}
 .meta{display:flex;justify-content:space-between;color:var(--mut);font-size:12px;margin-top:4px;width:100%}
+.acc{margin-bottom:10px}
+.acc>summary{list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;font-size:16px;font-weight:600;min-height:52px}
+.acc>summary::-webkit-details-marker{display:none}
+.acc>summary::before{content:'▶';font-size:12px;color:var(--mut);transition:transform .2s}
+.acc[open]>summary::before{transform:rotate(90deg)}
+.acc[open]>summary{border-color:var(--blue)}
+.acc>summary .fn{flex:1;min-width:0;word-break:break-word}
+.acc>summary .cnt{color:var(--mut);font-size:13px;font-weight:500;background:var(--bg);border-radius:10px;padding:2px 9px}
+.accb{padding:10px 0 0 12px;margin-left:8px;border-left:2px solid var(--line)}
 .grp{color:var(--mut);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin:16px 2px 8px}
 .empty{text-align:center;color:var(--mut);padding:40px 10px}
 #total{position:sticky;bottom:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-top:12px;display:none;font-size:14px}
@@ -111,22 +120,40 @@ document.querySelectorAll('.tab').forEach(function(t){t.onclick=function(){
 
 // ---------- lists ----------
 var files=[],lib=[];
-function cards(items,q,grouped){
-  var l=items.filter(function(f){return f.name.toLowerCase().indexOf(q)>-1});
-  if(!l.length)return '';
-  var out='',g=null;
-  l.forEach(function(f){
-    if(grouped&&f.folder!==g){g=f.folder;out+='<div class="grp">📁 '+esc(g||'Movies')+'</div>'}
-    out+='<div class="card"><div class="ico">'+icon(f.name)+'</div><div class="name">'+esc(f.name)
-     +'<div class="size">'+fmt(f.size)+(f.subs&&f.subs.length?'<span class="cc">CC '+f.subs.length+'</span>':'')+'</div></div><div class="acts">'
-     +'<button class="btn g" data-p="'+f.id+'">▶ Play</button>'
-     +'<a class="btn" href="file/'+f.id+'" download>Save</a></div></div>'});
-  return out;
+function movieCard(f){
+  return '<div class="card"><div class="ico">'+icon(f.name)+'</div><div class="name">'+esc(f.name)
+   +'<div class="size">'+fmt(f.size)+(f.subs&&f.subs.length?'<span class="cc">CC '+f.subs.length+'</span>':'')+'</div></div><div class="acts">'
+   +'<button class="btn g" data-p="'+f.id+'">▶ Play</button>'
+   +'<a class="btn" href="file/'+f.id+'" download>Save</a></div></div>';
 }
+function cards(items,q){
+  return items.filter(function(f){return f.name.toLowerCase().indexOf(q)>-1}).map(movieCard).join('');
+}
+// Library: folders as accordions (nested), movies inside
+var openF={};
+function buildTree(items,q){
+  var root={name:'',kids:{},movies:[],n:0};
+  items.forEach(function(f){
+    if(f.name.toLowerCase().indexOf(q)<0)return;
+    var n=root;root.n++;
+    if(f.folder)f.folder.split(' / ').forEach(function(part){
+      if(!n.kids[part])n.kids[part]={name:part,kids:{},movies:[],n:0};
+      n=n.kids[part];n.n++});
+    n.movies.push(f)});
+  return root;
+}
+function treeHtml(node,path,q){
+  var out='';
+  Object.keys(node.kids).sort().forEach(function(k){
+    var c=node.kids[k],p=path+'/'+k;
+    out+='<details class="acc" data-k="'+esc(p)+'"'+((q||openF[p])?' open':'')+'><summary><span class="fn">📁 '+esc(k)+'</span><span class="cnt">'+c.n+'</span></summary><div class="accb">'+treeHtml(c,p,q)+'</div></details>'});
+  return out+node.movies.map(movieCard).join('');
+}
+document.addEventListener('toggle',function(e){var d=e.target;if(d.classList&&d.classList.contains('acc'))openF[d.dataset.k]=d.open},true);
 function draw(){
-  var h=cards(files,$('q').value.toLowerCase(),false);
+  var h=cards(files,$('q').value.toLowerCase());
   $('list').innerHTML=h||'<div class="empty">'+(files.length?'No match.':'No files shared yet.<br>Add movies in the PC app.')+'</div>';
-  var hl=cards(lib,$('lq').value.toLowerCase(),true);
+  var lq=$('lq').value.toLowerCase(),hl=treeHtml(buildTree(lib,lq),'',lq);
   $('llist').innerHTML=hl||'<div class="empty">'+(lib.length?'No match.':'Library is empty.<br>Choose a movies folder in the PC app.')+'</div>';
   document.querySelectorAll('[data-p]').forEach(function(b){b.onclick=function(){
     play(files.concat(lib).filter(function(x){return x.id===b.dataset.p})[0])}});

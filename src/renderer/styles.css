@@ -52,3 +52,11 @@ button.play{background:#10b981}button.play:hover{background:#059669}
 .tv{margin:14px 0;padding:12px;background:#0f1115;border:1px solid #262b36;border-radius:12px}
 .mono{font-family:Consolas,monospace;font-size:12px;color:#60a5fa;word-break:break-all;margin:6px 0}
 .code{font-size:30px;font-weight:700;letter-spacing:.2em;color:#10b981;margin:4px 0}
+.acc{margin-bottom:8px}
+.acc>summary{list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer;background:#1a1d24;border:1px solid #262b36;border-radius:12px;padding:12px 14px;font-weight:600;user-select:none}
+.acc>summary::-webkit-details-marker{display:none}
+.acc>summary::before{content:'▶';font-size:11px;color:#9aa3b5;transition:transform .2s}
+.acc[open]>summary::before{transform:rotate(90deg)}
+.acc>summary:hover{border-color:#3b82f6aa}.acc[open]>summary{border-color:#3b82f6}
+.acc>summary .fn{flex:1}.acc>summary .cnt{color:#9aa3b5;font-size:12px;font-weight:500;background:#0f1115;border-radius:10px;padding:2px 9px}
+.accb{padding:8px 0 0 14px;margin-left:10px;border-left:2px solid #262b36}
