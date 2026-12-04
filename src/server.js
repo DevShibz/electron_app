@@ -32,6 +32,16 @@ class ShareServer {
     this.token = crypto.randomBytes(6).toString('hex');
     this.server = null;
     this.port = 0;
+    this._last = {};
+  }
+
+  emit(e) {
+    // Throttle progress IPC (it floods the UI thread and slows transfers)
+    const now = Date.now();
+    if (!e.finished && now - (this._last[e.id] || 0) < 250) return;
+    this._last[e.id] = now;
+    if (e.finished) delete this._last[e.id];
+    this.onEvent(e);
   }
 
   addFiles(paths) {
@@ -54,6 +64,7 @@ class ShareServer {
   start(port = 8080) {
     return new Promise((resolve, reject) => {
       this.server = http.createServer((req, res) => this.handle(req, res));
+      this.server.on('connection', (sock) => sock.setNoDelay(true));
       this.server.requestTimeout = 0; // allow very long transfers
       this.server.timeout = 0;
       let tries = 0;
@@ -118,8 +129,8 @@ class ShareServer {
     let sent = 0;
     const total = end - start + 1;
     const stream = fs.createReadStream(f.path, { start, end, highWaterMark: 1 << 20 });
-    stream.on('data', (c) => { sent += c.length; this.onEvent({ type: 'progress', dir: 'send', id: tid, name: f.name, done: sent, total }); });
-    pipeline(stream, res, (err) => this.onEvent({ type: 'progress', dir: 'send', id: tid, name: f.name, done: sent, total, finished: true, error: !!err && sent < total }));
+    stream.on('data', (c) => { sent += c.length; this.emit({ type: 'progress', dir: 'send', id: tid, name: f.name, done: sent, total }); });
+    pipeline(stream, res, (err) => this.emit({ type: 'progress', dir: 'send', id: tid, name: f.name, done: sent, total, finished: true, error: !!err && sent < total }));
   }
 
   receive(req, res, url) {
@@ -131,9 +142,9 @@ class ShareServer {
     const total = parseInt(req.headers['content-length'] || '0', 10);
     const tid = crypto.randomBytes(4).toString('hex');
     let got = 0;
-    req.on('data', (c) => { got += c.length; this.onEvent({ type: 'progress', dir: 'recv', id: tid, name, done: got, total }); });
-    pipeline(req, fs.createWriteStream(dest), (err) => {
-      this.onEvent({ type: 'progress', dir: 'recv', id: tid, name, done: got, total, finished: true, error: !!err });
+    req.on('data', (c) => { got += c.length; this.emit({ type: 'progress', dir: 'recv', id: tid, name, done: got, total }); });
+    pipeline(req, fs.createWriteStream(dest, { highWaterMark: 4 << 20 }), (err) => {
+      this.emit({ type: 'progress', dir: 'recv', id: tid, name, done: got, total, finished: true, error: !!err });
       if (err) { fs.unlink(dest, () => {}); res.writeHead(500); return res.end('Failed'); }
       res.writeHead(200, { 'Content-Type': 'application/json' }); res.end('{"ok":true}');
     });
@@ -156,9 +167,10 @@ progress{width:100%}
 </style></head><body>
 <header>🎬 Movie Share</header>
 <div id="list"></div>
-<section><h3>Send to PC</h3>
+<section><h3>Send to PC (original quality)</h3>
 <label class="btn">Choose files<input id="f" type="file" multiple hidden></label>
-<div id="up"></div></section>
+<p class="size">Tip (iPhone): after tapping, pick <b>Choose Files</b> (Files app) or, in Photos, tap <b>Options → Current</b> + <b>All Photos Data</b>. This sends the untouched originals; the default can convert/compress videos.</p>
+<div id="total"></div><div id="up"></div></section>
 <script>
 const fmt=n=>n>1e9?(n/1e9).toFixed(2)+' GB':(n/1e6).toFixed(1)+' MB';
 fetch('api').then(r=>r.json()).then(l=>{
@@ -167,16 +179,31 @@ fetch('api').then(r=>r.json()).then(l=>{
   el.innerHTML=l.map(f=>'<div class="item"><div class="name">'+f.name.replace(/</g,'&lt;')+'<div class="size">'+fmt(f.size)+'</div></div>'
    +'<a class="btn play" href="file/'+f.id+'?play=1">Play</a><a class="btn" href="file/'+f.id+'" download>Save</a></div>').join('');
 });
-document.getElementById('f').onchange=e=>{
+// Upload queue: 2 at a time. Many parallel uploads over Wi-Fi are slower than a few.
+let queue=[],active=0,doneBytes=0,allBytes=0,wake=null;
+const MAX=2;
+function updTotal(){document.getElementById('total').textContent=allBytes?('Total: '+fmt(doneBytes)+' / '+fmt(allBytes)):''}
+function next(){
+  while(active<MAX&&queue.length){
+    const {file,row}=queue.shift();active++;
+    const x=new XMLHttpRequest();x.open('POST','upload?name='+encodeURIComponent(file.name));
+    let last=0;
+    x.upload.onprogress=p=>{row.querySelector('progress').value=p.loaded/p.total;doneBytes+=p.loaded-last;last=p.loaded;updTotal()};
+    const fin=ok=>{row.firstChild.textContent=(ok?'✅ ':'❌ ')+file.name;active--;
+      if(ok){doneBytes+=file.size-last;updTotal()}
+      if(!queue.length&&!active&&wake){wake.release();wake=null}next()};
+    x.onload=()=>fin(x.status===200);x.onerror=()=>fin(false);
+    x.send(file);
+  }
+}
+document.getElementById('f').onchange=async e=>{
+  try{if(navigator.wakeLock&&!wake)wake=await navigator.wakeLock.request('screen')}catch{}
   for(const file of e.target.files){
     const row=document.createElement('div');row.innerHTML=file.name+'<progress max="1" value="0"></progress>';
     document.getElementById('up').appendChild(row);
-    const x=new XMLHttpRequest();x.open('POST','upload?name='+encodeURIComponent(file.name));
-    x.upload.onprogress=p=>row.querySelector('progress').value=p.loaded/p.total;
-    x.onload=()=>row.firstChild.textContent='✅ '+file.name;
-    x.onerror=()=>row.firstChild.textContent='❌ '+file.name;
-    x.send(file);
+    allBytes+=file.size;queue.push({file,row});
   }
+  e.target.value='';updTotal();next();
 };
 </script></body></html>`;
 
