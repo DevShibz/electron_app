@@ -1,0 +1,24 @@
+<!doctype html><html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'">
+<title>Movie Share</title><link rel="stylesheet" href="styles.css"></head>
+<body>
+<div class="layout">
+  <main>
+    <h1>🎬 Movie Share</h1>
+    <div id="drop" class="drop">Drag movies here or <button id="add">Browse…</button></div>
+    <h2>Shared files</h2>
+    <ul id="files"></ul>
+    <h2>Transfers</h2>
+    <div id="transfers"></div>
+  </main>
+  <aside>
+    <h2>Open on your phone</h2>
+    <p class="hint">Connect your phone to the <b>same Wi-Fi</b>, then scan:</p>
+    <img id="qr" alt="QR code">
+    <div id="urls"></div>
+    <button id="recv">Open received files folder</button>
+    <p class="hint">Files sent from the phone are saved to:<br><span id="dir"></span></p>
+  </aside>
+</div>
+<script src="renderer.js"></script>
+</body></html>
