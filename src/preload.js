@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('api', {
   remove: (id) => ipcRenderer.invoke('remove', id),
   showItem: (f) => ipcRenderer.invoke('show-item', f),
   pickLibrary: () => ipcRenderer.invoke('pick-library'),
+  refresh: () => ipcRenderer.invoke('refresh'),
   openLibrary: () => ipcRenderer.invoke('open-library'),
   openReceived: () => ipcRenderer.invoke('open-received'),
   onTransfer: (cb) => ipcRenderer.on('transfer', (_e, d) => cb(d))

@@ -44,7 +44,7 @@ class ShareServer {
   // Recursively scan the default movies folder (cached a few seconds)
   library() {
     if (!this.libDir) return [];
-    if (Date.now() - this._libAt < 4000) return [...this.libMap.values()];
+    if (Date.now() - this._libAt < 60000) return [...this.libMap.values()];
     const VID = /\.(mp4|m4v|mov|mkv|avi|webm|wmv|flv|ts|mpg|mpeg)$/i;
     const map = new Map();
     const walk = (dir, depth) => {
@@ -108,7 +108,7 @@ class ShareServer {
         this.server.listen(p, '0.0.0.0', () => { this.port = this.server.address().port; resolve(this.port); });
       };
       this.timer = setInterval(() => {
-        const n = [...this.clients.values()].filter((t) => Date.now() - t < 12000).length;
+        const n = [...this.clients.values()].filter((t) => Date.now() - t < 60000).length;
         this.onEvent({ type: 'clients', count: n });
       }, 3000);
       listen(port);
@@ -132,7 +132,9 @@ class ShareServer {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify(this.list()));
     }
+    if (req.method === 'GET' && route === 'ping') { res.writeHead(204); return res.end(); }
     if (req.method === 'GET' && route === 'library') {
+      if (url.searchParams.get('refresh')) this._libAt = 0;
       res.writeHead(200, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify(this.libraryList()));
     }
@@ -214,6 +216,7 @@ body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg
 .wrap{max-width:760px;margin:0 auto}
 header{position:sticky;top:0;z-index:5;background:var(--card);padding:max(12px,env(safe-area-inset-top)) 16px 0;box-shadow:0 1px 0 var(--line)}
 .top{display:flex;align-items:center;justify-content:space-between;font-size:clamp(18px,5vw,22px);font-weight:700}
+.rf{background:var(--blue);color:#fff;border:0;border-radius:8px;padding:7px 12px;font-size:14px;font-weight:600;margin-right:6px}.rf.spin{opacity:.6}
 .dot{font-size:12px;font-weight:500;color:var(--green)}.dot.off{color:var(--red)}
 .tabs{display:flex;margin-top:8px}
 .tab{flex:1;text-align:center;padding:12px 0;font-size:15px;font-weight:600;color:var(--mut);border-bottom:3px solid transparent;cursor:pointer}
@@ -246,7 +249,7 @@ input.s{width:100%;padding:12px 14px;font-size:16px;border-radius:12px;border:1p
 #toast.on{opacity:1}
 </style></head><body>
 <header><div class="wrap">
- <div class="top"><span>🎬 Movie Share</span><span class="dot" id="conn">● Connected</span></div>
+ <div class="top"><span>🎬 Movie Share</span><span><button class="rf" id="rf" title="Refresh">↻ Refresh</button> <span class="dot" id="conn">● Connected</span></span></div>
  <div class="tabs"><div class="tab on" data-t="lib">🎬 Library</div><div class="tab" data-t="get">⬇ Shared</div><div class="tab" data-t="send">⬆ To PC</div></div>
 </div></header>
 <div class="wrap">
@@ -302,12 +305,16 @@ function draw(){
 }
 $('q').oninput=draw;$('lq').oninput=draw;
 $('pc').onclick=function(){var v=$('v');v.pause();v.removeAttribute('src');v.load();$('player').className=''};
-var lastSig='';
-function load(){Promise.all([fetch('api').then(function(r){return r.json()}),fetch('library').then(function(r){return r.json()})]).then(function(r){
-  $('conn').textContent='● Connected';$('conn').className='dot';
-  var sig=JSON.stringify(r);if(sig!==lastSig){lastSig=sig;files=r[0];lib=r[1];draw()}
-}).catch(function(){$('conn').textContent='● Offline';$('conn').className='dot off'})}
-load();setInterval(load,4000);
+function load(manual){
+  var rf=$('rf');rf.classList.add('spin');
+  Promise.all([fetch('api').then(function(r){return r.json()}),fetch('library?refresh=1').then(function(r){return r.json()})]).then(function(r){
+    $('conn').textContent='● Connected';$('conn').className='dot';
+    files=r[0];lib=r[1];draw();if(manual)toast('Updated · '+lib.length+' movies');
+  }).catch(function(){$('conn').textContent='● Offline';$('conn').className='dot off'}).then(function(){rf.classList.remove('spin')})}
+$('rf').onclick=function(){load(true)};
+load();
+// light keep-alive only (no file scanning) so the PC app knows this phone is connected
+setInterval(function(){fetch('ping').then(function(){$('conn').textContent='● Connected';$('conn').className='dot'}).catch(function(){$('conn').textContent='● Offline';$('conn').className='dot off'})},30000);
 // uploads: 2 at a time, per-file progress/speed/cancel
 var queue=[],active=0,doneB=0,allB=0,wake=null,MAX=2;
 function updTotal(){var t=$('total');if(!allB){t.style.display='none';return}t.style.display='block';

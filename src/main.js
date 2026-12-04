@@ -39,6 +39,7 @@ ipcMain.handle('pick-library', async () => {
   if (!r.canceled && r.filePaths[0]) { share.setLibrary(r.filePaths[0]); saveCfg({ ...readCfg(), libraryDir: r.filePaths[0] }); }
   return state();
 });
+ipcMain.handle('refresh', () => { share.setLibrary(share.libDir); return state(); });
 ipcMain.handle('open-library', () => share.libDir && shell.openPath(share.libDir));
 ipcMain.handle('add-files', async () => {
   const r = await dialog.showOpenDialog(win, {

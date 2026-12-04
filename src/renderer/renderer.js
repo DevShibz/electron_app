@@ -71,7 +71,7 @@ document.querySelectorAll('.tab').forEach((t) => (t.onclick = () => {
   document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x === t));
   document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('on', p.id === t.dataset.t));
 }));
-setInterval(async () => { if (!document.hidden) { const s = await api.state(); S.library = s.library; S.local = s.local; S.libraryDir = s.libraryDir; drawLib(); } }, 8000);
+$('libref').onclick = async () => { render(await api.refresh()); toast(`Updated · ${S.library.length} movies`); };
 
 // drag & drop with full-window overlay
 let depth = 0;
