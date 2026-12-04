@@ -41,37 +41,31 @@ input.s{width:100%;padding:12px 14px;font-size:16px;border-radius:12px;border:1p
 .bar i{display:block;height:100%;width:0;background:var(--blue);transition:width .2s}
 .bar i.ok{background:var(--green)}.bar i.bad{background:var(--red)}
 .meta{display:flex;justify-content:space-between;color:var(--mut);font-size:12px;margin-top:4px;width:100%}
-.acc{margin-bottom:10px}
-.acc>summary{list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;font-size:16px;font-weight:600;min-height:52px}
-.acc>summary::-webkit-details-marker{display:none}
-.acc>summary::before{content:'▶';font-size:12px;color:var(--mut);transition:transform .2s}
-.acc[open]>summary::before{transform:rotate(90deg)}
-.acc[open]>summary{border-color:var(--blue)}
-.acc>summary .fn{flex:1;min-width:0;word-break:break-word}
-.acc>summary .cnt{color:var(--mut);font-size:13px;font-weight:500;background:var(--bg);border-radius:10px;padding:2px 9px}
-.accb{padding:10px 0 0 12px;margin-left:8px;border-left:2px solid var(--line)}
 .logo{color:#e50914;font-weight:900;letter-spacing:.08em;font-size:clamp(18px,5vw,24px)}
-#lib{padding:0 0 40px}.pad{padding:0 16px}
-#hero{position:relative;min-height:min(62vw,380px);background-size:cover;background-position:center;display:flex;align-items:flex-end;margin-bottom:6px}
-#hero::after{content:'';position:absolute;inset:0;background:linear-gradient(to bottom,#14141400 35%,#141414cc 75%,#141414)}
-#hero .ht{position:relative;z-index:1;padding:16px;width:100%}
-#hero h2{margin:0 0 4px;font-size:clamp(22px,7vw,34px);font-weight:800;text-shadow:0 2px 8px #000a;word-break:break-word}
-#hero .hm{color:#d0d0d0;font-size:13px;margin-bottom:12px}
-.hb{display:flex;gap:10px}
-.pw{background:#fff!important;color:#000!important}.gy{background:#6d6d6eb3!important}
-.rowt{display:flex;justify-content:space-between;align-items:baseline;margin:18px 16px 8px;font-size:17px;font-weight:700}
-.rowt small{color:var(--mut);font-weight:500;font-size:12px}
-.rail{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;padding:0 16px 6px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
-.rail::-webkit-scrollbar{display:none}
-.tile{flex:0 0 auto;width:min(46vw,210px);aspect-ratio:16/9;border-radius:8px;position:relative;overflow:hidden;background-size:cover;background-position:center;scroll-snap-align:start;cursor:pointer;transition:transform .2s}
-.tile:active{transform:scale(.96)}
-@media (hover:hover){.tile:hover{transform:scale(1.06);z-index:2;box-shadow:0 8px 24px #000a}}
-.tile .ini{position:absolute;inset:0;display:grid;place-items:center;font-size:34px;font-weight:800;color:#fff5}
-.tile .tt{position:absolute;left:0;right:0;bottom:0;padding:22px 8px 6px;background:linear-gradient(transparent,#000d);color:#fff;font-size:12px;font-weight:600;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.grid{display:flex;flex-wrap:wrap;gap:10px;padding:0 16px}.grid .tile{width:calc(50% - 5px)}
-@media (min-width:600px){.grid .tile{width:calc(33.3% - 7px)}}
+#lib{padding:14px 16px 40px}
+.toolbar{display:flex;gap:8px;margin-bottom:12px}.toolbar .s{margin:0;flex:1}
+.tb{flex:none;background:var(--card);border:1px solid var(--line);color:var(--tx);border-radius:12px;padding:0 14px;font-size:14px;font-weight:600;min-height:46px}
+.acc{margin-bottom:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;transition:border-color .3s}
+.acc.open{border-color:#e5091466}
+.ah{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;color:var(--tx);padding:10px 14px 10px 10px;text-align:left;cursor:pointer;font:inherit}
+.cover{width:62px;height:62px;border-radius:12px;flex:none;background-size:cover;background-position:center;display:grid;place-items:center;font-size:26px}
+.acc .acc .cover{width:44px;height:44px;font-size:20px;border-radius:10px}
+.ah .fi{flex:1;min-width:0}.ah .fn{font-size:16px;font-weight:700;word-break:break-word}.ah .fm{color:var(--mut);font-size:12px;margin-top:3px}
+.chev{width:28px;height:28px;border-radius:50%;background:#ffffff14;display:grid;place-items:center;font-size:11px;transition:transform .3s,background .3s;flex:none}
+.acc.open>.ah .chev{transform:rotate(180deg);background:#e50914;color:#fff}
+.ab{display:grid;grid-template-rows:0fr;transition:grid-template-rows .32s ease}
+.acc.open>.ab{grid-template-rows:1fr}
+.abi{overflow:hidden;min-height:0}
+.abp{padding:0 10px 10px}.abp .acc{background:#ffffff08;margin-top:8px}
+.mv{display:flex;align-items:center;gap:12px;padding:8px;border-radius:12px;cursor:pointer;transition:background .15s}
+.mv:active,.mv:hover{background:#ffffff0d}
+.mv .th{width:104px;aspect-ratio:16/9;border-radius:8px;flex:none;background-size:cover;background-position:center;display:grid;place-items:center;font-weight:800;color:#fff7;font-size:18px}
+.mv .mi{flex:1;min-width:0}
+.mv .mt{font-size:14px;font-weight:600;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mv .ms{color:var(--mut);font-size:12px;margin-top:3px}
+.mv .pbtn{width:44px;height:44px;border-radius:50%;border:0;background:#e50914;color:#fff;font-size:16px;flex:none;padding-left:3px}
+.mv .sv{width:36px;height:36px;border-radius:50%;background:#ffffff14;color:#fff;display:grid;place-items:center;text-decoration:none;font-size:15px;flex:none}
 #sheet .dimg{height:180px;border-radius:12px;background-size:cover;background-position:center;display:grid;place-items:center;font-size:44px;font-weight:800;color:#fff6;margin-bottom:12px}
-#sheet .dbtns{display:flex;gap:10px;margin-top:14px}#sheet .dbtns .btn{flex:1}
 .grp{color:var(--mut);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin:16px 2px 8px}
 .empty{text-align:center;color:var(--mut);padding:40px 10px}
 #total{position:sticky;bottom:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-top:12px;display:none;font-size:14px}
@@ -98,8 +92,8 @@ input.s{width:100%;padding:12px 14px;font-size:16px;border-radius:12px;border:1p
 </div></header>
 <div class="wrap">
  <div class="pane on" id="lib">
-  <div id="hero"></div>
-  <div class="pad"><input class="s" id="lq" type="search" placeholder="Search movies…" autocomplete="off"><div id="pref"></div></div>
+  <div class="toolbar"><input class="s" id="lq" type="search" placeholder="Search movies…" autocomplete="off"><button class="tb" id="ea">⇅ Expand</button></div>
+  <div id="pref"></div>
   <div id="llist"></div>
  </div>
  <div class="pane" id="get">
@@ -150,43 +144,65 @@ function movieCard(f){
 function cards(items,q){
   return items.filter(function(f){return f.name.toLowerCase().indexOf(q)>-1}).map(movieCard).join('');
 }
-// ---------- Netflix-style library: hero + rows (one per folder) ----------
+// ---------- Library: folders as animated accordions, movies inside ----------
 function hue(s){var x=0;for(var i=0;i<s.length;i++)x=(x*31+s.charCodeAt(i))%360;return x}
 function nice(n){return n.replace(/\.[^.]+$/,'').replace(/[._]+/g,' ').trim()}
 function ini(n){return nice(n).split(/\s+/).slice(0,2).map(function(w){return w.charAt(0)}).join('').toUpperCase()}
-function bgOf(f){return f.thumb?'background-image:url(thumb/'+f.id+')':'background:linear-gradient(135deg,hsl('+hue(f.name)+',55%,34%),hsl('+((hue(f.name)+40)%360)+',60%,14%))'}
-function tile(f){return '<div class="tile" data-d="'+f.id+'" style="'+bgOf(f)+'">'+(f.thumb?'':'<span class="ini">'+esc(ini(f.name))+'</span>')+'<div class="tt">'+esc(nice(f.name))+'</div></div>'}
-function rail(title,items,sub){return '<div class="rowt"><span>'+esc(title)+'</span><small>'+(sub||items.length+' movies')+'</small></div><div class="rail">'+items.map(tile).join('')+'</div>'}
-function libView(){
-  var q=$('lq').value.toLowerCase(),hero=$('hero');
-  if(q){hero.style.display='none';
-    var m=lib.filter(function(f){return f.name.toLowerCase().indexOf(q)>-1});
-    return m.length?'<div class="grid">'+m.map(tile).join('')+'</div>':'<div class="empty">No match.</div>'}
-  if(!lib.length){hero.style.display='none';return '<div class="empty">Library is empty.<br>Choose a movies folder in the PC app.</div>'}
-  var recent=lib.slice().sort(function(a,b){return (b.mtime||0)-(a.mtime||0)});
-  var f=recent[0];hero.style.cssText='display:flex;'+bgOf(f);
-  hero.innerHTML='<div class="ht"><h2>'+esc(nice(f.name))+'</h2><div class="hm">'+fmt(f.size)+(f.subs&&f.subs.length?' · CC':'')+(f.folder?' · '+esc(f.folder):'')+'</div><div class="hb"><button class="btn pw" data-hp="'+f.id+'">▶ Play</button><button class="btn gy" data-d="'+f.id+'">ⓘ Info</button></div></div>';
-  var out=rail('🔥 Recently added',recent.slice(0,12),'');
-  var g={};lib.forEach(function(x){var k=x.folder||'Movies';(g[k]=g[k]||[]).push(x)});
-  Object.keys(g).sort().forEach(function(k){out+=rail(k,g[k].sort(function(a,b){return a.name.localeCompare(b.name)}))});
-  return out;
-}
+function grad(s){return 'background:linear-gradient(135deg,hsl('+hue(s)+',55%,34%),hsl('+((hue(s)+40)%360)+',60%,14%))'}
+function bgOf(f){return f.thumb?'background-image:url(thumb/'+f.id+')':grad(f.name)}
 function byId(id){return files.concat(lib).filter(function(x){return x.id===id})[0]}
-function openDetail(id){
-  var f=byId(id);if(!f)return;
-  $('sheet').innerHTML='<div class="dimg" style="'+bgOf(f)+'">'+(f.thumb?'':esc(ini(f.name)))+'</div><h4>'+esc(nice(f.name))+'</h4>'
-   +'<div class="size">'+fmt(f.size)+(f.folder?' · 📁 '+esc(f.folder):'')+(f.subs&&f.subs.length?' · CC '+f.subs.length:'')+'</div>'
-   +'<div class="dbtns"><button class="btn pw" id="dp">▶ Play</button><a class="btn gy" href="file/'+f.id+'" download>⬇ Save</a></div>';
-  $('sheetbg').style.display='block';requestAnimationFrame(function(){$('sheet').className='on'});
-  $('dp').onclick=function(){closeSheet();play(f)};
+var openF={};
+function mv(f){
+  return '<div class="mv" data-pl="'+f.id+'"><div class="th" style="'+bgOf(f)+'">'+(f.thumb?'':esc(ini(f.name)))+'</div>'
+   +'<div class="mi"><div class="mt">'+esc(nice(f.name))+'</div><div class="ms">'+fmt(f.size)+(f.subs&&f.subs.length?' · CC':'')+'</div></div>'
+   +'<a class="sv" href="file/'+f.id+'" download title="Save">⬇</a><button class="pbtn" aria-label="Play">▶</button></div>';
+}
+function buildTree(items,q){
+  var root={kids:{},movies:[],n:0,size:0,cover:null};
+  items.forEach(function(f){
+    if(f.name.toLowerCase().indexOf(q)<0)return;
+    var chain=[root],n=root;
+    if(f.folder)f.folder.split(' / ').forEach(function(part){
+      if(!n.kids[part])n.kids[part]={kids:{},movies:[],n:0,size:0,cover:null};
+      n=n.kids[part];chain.push(n)});
+    n.movies.push(f);
+    chain.forEach(function(c){c.n++;c.size+=f.size;if(!c.cover||(!c.cover.thumb&&f.thumb))c.cover=f})});
+  return root;
+}
+function treeHtml(node,path,q,depth,solo){
+  var out='';
+  Object.keys(node.kids).sort().forEach(function(k){
+    var c=node.kids[k],p=path+'/'+k,open=q||openF[p]===true||(openF[p]===undefined&&solo&&depth===0);
+    var sub=Object.keys(c.kids).length;
+    out+='<div class="acc'+(open?' open':'')+'" data-k="'+esc(p)+'"><button class="ah"><div class="cover" style="'+(c.cover&&c.cover.thumb?bgOf(c.cover):grad(k))+'">'+(c.cover&&c.cover.thumb?'':'📁')+'</div>'
+     +'<div class="fi"><div class="fn">'+esc(k)+'</div><div class="fm">'+c.n+' movie'+(c.n>1?'s':'')+(sub?' · '+sub+' folder'+(sub>1?'s':''):'')+' · '+fmt(c.size)+'</div></div><span class="chev">▼</span></button>'
+     +'<div class="ab"><div class="abi"><div class="abp">'+treeHtml(c,p,q,depth+1,false)+'</div></div></div></div>'});
+  return out+node.movies.map(mv).join('');
+}
+function libView(){
+  var q=$('lq').value.toLowerCase();
+  if(!lib.length)return '<div class="empty">Library is empty.<br>Choose a movies folder in the PC app.</div>';
+  var t=buildTree(lib,q);
+  if(!t.n)return '<div class="empty">No match.</div>';
+  var keys=Object.keys(t.kids);
+  if(!keys.length)return t.movies.map(mv).join('');          // flat library: plain list
+  var solo=keys.length===1&&!t.movies.length;
+  var html=treeHtml({kids:t.kids,movies:[]},'',q,0,solo);
+  if(t.movies.length){var p='/__other',open=q||openF[p]===true;
+    html+='<div class="acc'+(open?' open':'')+'" data-k="'+p+'"><button class="ah"><div class="cover" style="'+grad('Other')+'">🎬</div><div class="fi"><div class="fn">Other movies</div><div class="fm">'+t.movies.length+' movie'+(t.movies.length>1?'s':'')+'</div></div><span class="chev">▼</span></button><div class="ab"><div class="abi"><div class="abp">'+t.movies.map(mv).join('')+'</div></div></div></div>'}
+  return html;
 }
 document.addEventListener('click',function(e){
-  var hp=e.target.closest&&e.target.closest('[data-hp]');if(hp){play(byId(hp.dataset.hp));return}
-  var d=e.target.closest&&e.target.closest('[data-d]');if(d)openDetail(d.dataset.d)});
+  if(e.target.closest('.sv'))return;
+  var m=e.target.closest('[data-pl]');if(m){play(byId(m.dataset.pl));return}
+  var hd=e.target.closest('.ah');if(hd){var a=hd.parentNode;openF[a.dataset.k]=a.classList.toggle('open');return}
+  if(e.target.id==='ea'){var all=document.querySelectorAll('#llist .acc'),anyClosed=Array.prototype.some.call(all,function(x){return !x.classList.contains('open')});
+    Array.prototype.forEach.call(all,function(x){x.classList.toggle('open',anyClosed);openF[x.dataset.k]=anyClosed});
+    e.target.textContent=anyClosed?'⇅ Collapse':'⇅ Expand'}});
 function draw(){
   var h=cards(files,$('q').value.toLowerCase());
   $('list').innerHTML=h||'<div class="empty">'+(files.length?'No match.':'No files shared yet.<br>Add movies in the PC app.')+'</div>';
-  $('llist').innerHTML=libView();
+  $('llist').innerHTML=libView();$('ea').textContent='⇅ Expand';
   document.querySelectorAll('[data-p]').forEach(function(b){b.onclick=function(){
     play(byId(b.dataset.p))}});
 }

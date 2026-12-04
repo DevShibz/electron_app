@@ -52,22 +52,23 @@ button.play{background:#10b981}button.play:hover{background:#059669}
 .tv{margin:14px 0;padding:12px;background:#0f1115;border:1px solid #262b36;border-radius:12px}
 .mono{font-family:Consolas,monospace;font-size:12px;color:#60a5fa;word-break:break-all;margin:6px 0}
 .code{font-size:30px;font-weight:700;letter-spacing:.2em;color:#10b981;margin:4px 0}
-.acc{margin-bottom:8px}
-.acc>summary{list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer;background:#1a1d24;border:1px solid #262b36;border-radius:12px;padding:12px 14px;font-weight:600;user-select:none}
-.acc>summary::-webkit-details-marker{display:none}
-.acc>summary::before{content:'▶';font-size:11px;color:#9aa3b5;transition:transform .2s}
 .acc[open]>summary::before{transform:rotate(90deg)}
-.acc>summary:hover{border-color:#3b82f6aa}.acc[open]>summary{border-color:#3b82f6}
-.acc>summary .fn{flex:1}.acc>summary .cnt{color:#9aa3b5;font-size:12px;font-weight:500;background:#0f1115;border-radius:10px;padding:2px 9px}
-.accb{padding:8px 0 0 14px;margin-left:10px;border-left:2px solid #262b36}
-.rowt{font-size:17px;font-weight:700;margin:18px 0 8px}.rowt small{color:#9aa3b5;font-weight:500;font-size:12px;margin-left:6px}
-.rail{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 12px}
-.rail::-webkit-scrollbar{height:8px}.rail::-webkit-scrollbar-thumb{background:#333;border-radius:4px}
-.tile{flex:0 0 auto;width:230px;aspect-ratio:16/9;border-radius:8px;position:relative;overflow:hidden;background-size:cover;background-position:center;cursor:pointer;transition:transform .2s,box-shadow .2s}
-.tile:hover{transform:scale(1.07);z-index:2;box-shadow:0 10px 28px #000b}
-.tile .ini{position:absolute;inset:0;display:grid;place-items:center;font-size:38px;font-weight:800;color:#fff5}
-.tile .ov{position:absolute;inset:0;display:grid;place-items:center;background:#0006;opacity:0;transition:.2s}.tile:hover .ov{opacity:1}
-.tile .pb{width:52px;height:52px;border-radius:50%;background:#fffd;color:#000;display:grid;place-items:center;font-size:22px;padding-left:4px}
-.tile .tt{position:absolute;left:0;right:0;bottom:0;padding:24px 10px 7px;background:linear-gradient(transparent,#000d);font-size:13px;font-weight:600;line-height:1.25}
-.tile .tt small{display:block;color:#bbb;font-weight:400;font-size:11px}
-.tile .lk{position:absolute;top:6px;right:6px;padding:3px 7px;background:#000a;opacity:0;font-size:12px}.tile:hover .lk{opacity:1}
+.tools{display:flex;gap:8px;align-items:center}
+.acc{margin-bottom:12px;background:#1a1d24;border:1px solid #262b36;border-radius:16px;overflow:hidden;transition:border-color .3s}
+.acc.open{border-color:#e5091466}
+.ah{display:flex;align-items:center;gap:14px;width:100%;background:none;border-radius:0;color:#e8eaf0;padding:10px 16px 10px 10px;text-align:left;font:inherit}
+.ah:hover{background:#ffffff08}
+.cover{width:64px;height:64px;border-radius:12px;flex:none;background-size:cover;background-position:center;display:grid;place-items:center;font-size:26px}
+.acc .acc .cover{width:44px;height:44px;font-size:20px;border-radius:10px}
+.ah .fi{flex:1;min-width:0}.ah .fn{font-size:16px;font-weight:700}.ah .fm{color:#9aa3b5;font-size:12px;margin-top:3px}
+.chev{width:28px;height:28px;border-radius:50%;background:#ffffff14;display:grid;place-items:center;font-size:11px;transition:transform .3s,background .3s}
+.acc.open>.ah .chev{transform:rotate(180deg);background:#e50914}
+.ab{display:grid;grid-template-rows:0fr;transition:grid-template-rows .32s ease}
+.acc.open>.ab{grid-template-rows:1fr}
+.abi{overflow:hidden;min-height:0}.abp{padding:0 10px 10px}.abp .acc{background:#ffffff08;margin-top:8px}
+.mv{display:flex;align-items:center;gap:14px;padding:8px;border-radius:12px;cursor:pointer;transition:background .15s}
+.mv:hover{background:#ffffff0d}
+.mv .th{width:120px;aspect-ratio:16/9;border-radius:8px;flex:none;background-size:cover;background-position:center;display:grid;place-items:center;font-weight:800;color:#fff7;font-size:20px}
+.mv .mi{flex:1;min-width:0}.mv .mt{font-size:15px;font-weight:600;word-break:break-word}.mv .ms{color:#9aa3b5;font-size:12px;margin-top:3px}
+.mv .pbtn{background:#e50914;border-radius:20px;padding:8px 16px;font-weight:600}.mv .pbtn:hover{background:#c40812}
+.mv button{opacity:.85}.mv:hover button{opacity:1}

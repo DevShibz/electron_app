@@ -24,6 +24,8 @@ function render(s) {
 
 function updateQr() { const u = $('urlsel').value; if (u.startsWith('http')) api.qr(u).then((d) => ($('qr').src = d)); }
 
+const openF = {};
+
 function drawLib() {
   const q = $('lsearch').value.toLowerCase();
   const all = S.library || [], l = all.filter((f) => f.name.toLowerCase().includes(q));
@@ -32,19 +34,33 @@ function drawLib() {
   const hue = (s) => [...s].reduce((x, c) => (x * 31 + c.charCodeAt(0)) % 360, 0);
   const nice = (n) => n.replace(/\.[^.]+$/, '').replace(/[._]+/g, ' ').trim();
   const ini = (n) => nice(n).split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase();
-  const tile = (f) => `<div class="tile" data-play="${f.id}" data-tid="${f.id}" style="${thumbStyle(f)}">${S.thumbs[f.id] || f.thumb ? '' : `<span class="ini">${esc(ini(f.name))}</span>`}
-      <div class="ov"><span class="pb">▶</span></div><button class="lk" data-lcopy="${f.id}" title="Copy link">🔗</button><div class="tt">${esc(nice(f.name))}<small>${fmt(f.size)}</small></div></div>`;
-  function thumbStyle(f) {
-    return S.thumbs[f.id] || f.thumb
-      ? `background-image:url(${S.thumbs[f.id] || S.local + 'thumb/' + f.id})`
-      : `background:linear-gradient(135deg,hsl(${hue(f.name)},55%,34%),hsl(${(hue(f.name) + 40) % 360},60%,14%))`;
+  const grad = (s) => `background:linear-gradient(135deg,hsl(${hue(s)},55%,34%),hsl(${(hue(s) + 40) % 360},60%,14%))`;
+  const hasT = (f) => S.thumbs[f.id] || f.thumb;
+  const bgOf = (f) => hasT(f) ? `background-image:url(${S.thumbs[f.id] || S.local + 'thumb/' + f.id})` : grad(f.name);
+  const mv = (f) => `<div class="mv" data-play="${f.id}"><div class="th" style="${bgOf(f)}">${hasT(f) ? '' : esc(ini(f.name))}</div>
+      <div class="mi"><div class="mt">${esc(nice(f.name))}</div><div class="ms">${fmt(f.size)}${f.subs && f.subs.length ? ' · CC' : ''}</div></div>
+      <button class="alt" data-lcopy="${f.id}" title="Copy link">🔗</button><button class="pbtn">▶ Play</button></div>`;
+  const rootN = { kids: {}, movies: [], n: 0, size: 0, cover: null };
+  for (const f of l) {
+    const chain = [rootN]; let n = rootN;
+    if (f.folder) for (const part of f.folder.split(' / ')) { n = n.kids[part] || (n.kids[part] = { kids: {}, movies: [], n: 0, size: 0, cover: null }); chain.push(n); }
+    n.movies.push(f);
+    for (const c of chain) { c.n++; c.size += f.size; if (!c.cover || (!hasT(c.cover) && hasT(f))) c.cover = f; }
   }
-  const g = {};
-  l.forEach((f) => (g[f.folder || 'Movies'] = g[f.folder || 'Movies'] || []).push(f));
-  const rows = [];
-  if (!q && l.length) rows.push(['🔥 Recently added', l.slice().sort((a, b) => (b.mtime || 0) - (a.mtime || 0)).slice(0, 15)]);
-  Object.keys(g).sort().forEach((k) => rows.push(['📁 ' + k, g[k]]));
-  const out = rows.map(([t, items]) => `<div class="rowt">${esc(t)} <small>${items.length}</small></div><div class="rail">${items.map(tile).join('')}</div>`).join('');
+  const keys0 = Object.keys(rootN.kids);
+  const walk = (node, p, depth, solo) => Object.keys(node.kids).sort().map((k) => {
+    const c = node.kids[k], key = p + '/' + k, sub = Object.keys(c.kids).length;
+    const open = q || openF[key] === true || (openF[key] === undefined && solo && depth === 0);
+    return `<div class="acc${open ? ' open' : ''}" data-k="${esc(key)}"><button class="ah"><div class="cover" style="${c.cover && hasT(c.cover) ? bgOf(c.cover) : grad(k)}">${c.cover && hasT(c.cover) ? '' : '📁'}</div>
+      <div class="fi"><div class="fn">${esc(k)}</div><div class="fm">${c.n} movie${c.n > 1 ? 's' : ''}${sub ? ` · ${sub} folder${sub > 1 ? 's' : ''}` : ''} · ${fmt(c.size)}</div></div><span class="chev">▼</span></button>
+      <div class="ab"><div class="abi"><div class="abp">${walk(c, key, depth + 1, false)}</div></div></div></div>`;
+  }).join('') + node.movies.map(mv).join('');
+  let out = !keys0.length ? rootN.movies.map(mv).join('') : walk({ kids: rootN.kids, movies: [] }, '', 0, keys0.length === 1 && !rootN.movies.length);
+  if (keys0.length && rootN.movies.length) {
+    const open = q || openF['/__other'] === true;
+    out += `<div class="acc${open ? ' open' : ''}" data-k="/__other"><button class="ah"><div class="cover" style="${grad('Other')}">🎬</div><div class="fi"><div class="fn">Other movies</div><div class="fm">${rootN.movies.length} movie${rootN.movies.length > 1 ? 's' : ''}</div></div><span class="chev">▼</span></button><div class="ab"><div class="abi"><div class="abp">${rootN.movies.map(mv).join('')}</div></div></div></div>`;
+  }
+  $('lexp').textContent = '⇅ Expand all';
   $('libfiles').innerHTML = out || `<div class="empty">${all.length ? 'No match.' : 'No videos found in this folder. Click Change… to pick your movies folder.'}</div>`;
   document.querySelectorAll('[data-play]').forEach((b) => (b.onclick = () => {
     const f = all.find((x) => x.id === b.dataset.play);
@@ -82,6 +98,15 @@ $('urlsel').onchange = updateQr;
 $('copy').onclick = () => { navigator.clipboard.writeText($('urlsel').value); toast('Link copied'); };
 $('pc').onclick = () => { const v = $('v'); v.pause(); v.removeAttribute('src'); v.load(); $('player').classList.remove('on'); };
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('pc').click(); });
+$('libfiles').addEventListener('click', (e) => {
+  const hd = e.target.closest('.ah'); if (!hd) return;
+  const a = hd.parentNode; openF[a.dataset.k] = a.classList.toggle('open');
+});
+$('lexp').onclick = () => {
+  const all = [...document.querySelectorAll('#libfiles .acc')], anyClosed = all.some((x) => !x.classList.contains('open'));
+  all.forEach((x) => { x.classList.toggle('open', anyClosed); openF[x.dataset.k] = anyClosed; });
+  $('lexp').textContent = anyClosed ? '⇅ Collapse all' : '⇅ Expand all';
+};
 $('search').oninput = drawFiles;
 $('lsearch').oninput = drawLib;
 $('libpick').onclick = async () => render(await api.pickLibrary());
