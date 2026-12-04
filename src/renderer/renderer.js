@@ -3,9 +3,10 @@ const fmt = (n) => (n >= 1e9 ? (n / 1e9).toFixed(2) + ' GB' : n >= 1e6 ? (n / 1e
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const icon = (n) => /\.(mp4|mkv|avi|mov|m4v|webm)$/i.test(n) ? '🎞️' : /\.(mp3|m4a|wav)$/i.test(n) ? '🎵' : /\.srt$/i.test(n) ? '💬' : '📄';
 
-let S = { urls: [], files: [] };
+let S = { urls: [], files: [], thumbs: {} };
 
 function render(s) {
+  s.thumbs = S.thumbs || {};
   S = s;
   const sel = $('urlsel'), cur = sel.value;
   const grp = (label, l) => l.length ? `<optgroup label="${label}">${l.map((u) => `<option>${esc(u)}</option>`).join('')}</optgroup>` : '';
@@ -18,38 +19,39 @@ function render(s) {
   $('pair').textContent = s.pairCode || '';
   drawFiles();
   drawLib();
+  makeThumbs();
 }
 
 function updateQr() { const u = $('urlsel').value; if (u.startsWith('http')) api.qr(u).then((d) => ($('qr').src = d)); }
-
-const openF = {};
-document.addEventListener('toggle', (e) => { const d = e.target; if (d.classList && d.classList.contains('acc')) openF[d.dataset.k] = d.open; }, true);
 
 function drawLib() {
   const q = $('lsearch').value.toLowerCase();
   const all = S.library || [], l = all.filter((f) => f.name.toLowerCase().includes(q));
   $('libdir').textContent = S.libraryDir || 'Not set';
   $('libcount').textContent = all.length ? `(${all.length})` : '';
-  const rootN = { kids: {}, movies: [], n: 0 };
-  for (const f of l) {
-    let n = rootN; rootN.n++;
-    if (f.folder) for (const part of f.folder.split(' / ')) { n = n.kids[part] || (n.kids[part] = { kids: {}, movies: [], n: 0 }); n.n++; }
-    n.movies.push(f);
+  const hue = (s) => [...s].reduce((x, c) => (x * 31 + c.charCodeAt(0)) % 360, 0);
+  const nice = (n) => n.replace(/\.[^.]+$/, '').replace(/[._]+/g, ' ').trim();
+  const ini = (n) => nice(n).split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase();
+  const tile = (f) => `<div class="tile" data-play="${f.id}" data-tid="${f.id}" style="${thumbStyle(f)}">${S.thumbs[f.id] || f.thumb ? '' : `<span class="ini">${esc(ini(f.name))}</span>`}
+      <div class="ov"><span class="pb">▶</span></div><button class="lk" data-lcopy="${f.id}" title="Copy link">🔗</button><div class="tt">${esc(nice(f.name))}<small>${fmt(f.size)}</small></div></div>`;
+  function thumbStyle(f) {
+    return S.thumbs[f.id] || f.thumb
+      ? `background-image:url(${S.thumbs[f.id] || S.local + 'thumb/' + f.id})`
+      : `background:linear-gradient(135deg,hsl(${hue(f.name)},55%,34%),hsl(${(hue(f.name) + 40) % 360},60%,14%))`;
   }
-  const movie = (f) => `<div class="card"><div class="ico">${icon(f.name)}</div><div class="n">${esc(f.name)}<small>${fmt(f.size)}</small></div>
-      <button class="play" data-play="${f.id}">▶ Play</button><button class="alt" data-lcopy="${f.id}">Copy link</button></div>`;
-  const walk = (node, p) => Object.keys(node.kids).sort().map((k) => {
-    const c = node.kids[k], key = p + '/' + k;
-    return `<details class="acc" data-k="${esc(key)}"${q || openF[key] ? ' open' : ''}><summary><span class="fn">📁 ${esc(k)}</span><span class="cnt">${c.n}</span></summary><div class="accb">${walk(c, key)}</div></details>`;
-  }).join('') + node.movies.map(movie).join('');
-  const out = walk(rootN, '');
+  const g = {};
+  l.forEach((f) => (g[f.folder || 'Movies'] = g[f.folder || 'Movies'] || []).push(f));
+  const rows = [];
+  if (!q && l.length) rows.push(['🔥 Recently added', l.slice().sort((a, b) => (b.mtime || 0) - (a.mtime || 0)).slice(0, 15)]);
+  Object.keys(g).sort().forEach((k) => rows.push(['📁 ' + k, g[k]]));
+  const out = rows.map(([t, items]) => `<div class="rowt">${esc(t)} <small>${items.length}</small></div><div class="rail">${items.map(tile).join('')}</div>`).join('');
   $('libfiles').innerHTML = out || `<div class="empty">${all.length ? 'No match.' : 'No videos found in this folder. Click Change… to pick your movies folder.'}</div>`;
   document.querySelectorAll('[data-play]').forEach((b) => (b.onclick = () => {
     const f = all.find((x) => x.id === b.dataset.play);
     $('pn').textContent = f.name; $('v').src = S.local + 'file/' + f.id + '?play=1'; $('player').classList.add('on');
     $('v').onerror = () => toast('This format can\'t play here (try .mp4) — open it on your phone or in VLC', { err: true });
   }));
-  document.querySelectorAll('[data-lcopy]').forEach((b) => (b.onclick = () => { navigator.clipboard.writeText($('urlsel').value + 'file/' + b.dataset.lcopy + '?play=1'); toast('Link copied'); }));
+  document.querySelectorAll('[data-lcopy]').forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); navigator.clipboard.writeText($('urlsel').value + 'file/' + b.dataset.lcopy + '?play=1'); toast('Link copied'); }));
 }
 
 function drawFiles() {
@@ -121,5 +123,36 @@ setInterval(() => {
   $('speed').hidden = !busy;
   if (busy) { $('speed').textContent = `⚡ ${fmt(rate)}/s`; $('speed').className = 'pill sp'; }
 }, 500);
+
+// ---- thumbnails: grab a frame from each movie (plays in Chromium: mp4/m4v/mov/webm) and cache it on disk ----
+const tried = new Set(); let thumbBusy = false;
+function grab(f) {
+  return new Promise((res, rej) => {
+    const v = document.createElement('video');
+    v.crossOrigin = 'anonymous'; v.muted = true; v.preload = 'metadata';
+    const done = (fn, x) => { clearTimeout(to); v.removeAttribute('src'); v.load(); fn(x); };
+    const to = setTimeout(() => done(rej), 20000);
+    v.onerror = () => done(rej);
+    v.onloadedmetadata = () => { v.currentTime = Math.min(90, Math.max(1, (v.duration || 10) * 0.12)); };
+    v.onseeked = () => {
+      try {
+        const c = document.createElement('canvas'); c.width = 480; c.height = 270;
+        const k = Math.max(480 / v.videoWidth, 270 / v.videoHeight), w = v.videoWidth * k, h = v.videoHeight * k;
+        c.getContext('2d').drawImage(v, (480 - w) / 2, (270 - h) / 2, w, h);
+        done(res, c.toDataURL('image/jpeg', 0.8));
+      } catch (e) { done(rej); }
+    };
+    v.src = S.local + 'file/' + f.id + '?play=1';
+  });
+}
+async function makeThumbs() {
+  if (thumbBusy || !S.local) return; thumbBusy = true;
+  for (const f of [...(S.library || []), ...(S.files || [])]) {
+    if (f.thumb || tried.has(f.id) || !/\.(mp4|m4v|mov|webm)$/i.test(f.name)) continue;
+    tried.add(f.id);
+    try { const d = await grab(f); await api.saveThumb(f.id, d); S.thumbs[f.id] = d; f.thumb = true; drawLib(); } catch (e) { /* keep gradient poster */ }
+  }
+  thumbBusy = false;
+}
 
 api.state().then(render);

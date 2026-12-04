@@ -56,7 +56,8 @@ function lanAddresses() {
 }
 
 class ShareServer {
-  constructor({ receiveDir, onEvent, token, pairCode }) {
+  constructor({ receiveDir, onEvent, token, pairCode, thumbsDir }) {
+    this.thumbsDir = thumbsDir || null;
     this.files = new Map(); // id -> { id, path, name, size }
     this.receiveDir = receiveDir;
     this.onEvent = onEvent || (() => {});
@@ -110,7 +111,7 @@ class ShareServer {
         else if (e.isFile() && VID.test(e.name)) {
           try {
             const id = crypto.createHash('sha1').update(full).digest('hex').slice(0, 10);
-            map.set(id, { id, path: full, name: e.name, subs: this.subsFor(e.name, dir, names), size: fs.statSync(full).size, folder: path.relative(this.libDir, dir).split(path.sep).join(' / ') });
+            map.set(id, { id, path: full, mtime: fs.statSync(full).mtimeMs, name: e.name, subs: this.subsFor(e.name, dir, names), size: fs.statSync(full).size, folder: path.relative(this.libDir, dir).split(path.sep).join(' / ') });
           } catch { /* skip */ }
         }
       }
@@ -119,7 +120,8 @@ class ShareServer {
     this.libMap = map; this._libAt = Date.now();
     return [...map.values()];
   }
-  libraryList() { return this.library().map(({ id, name, size, folder, subs }) => ({ id, name, size, folder, subs })).sort((a, b) => (a.folder + a.name).localeCompare(b.folder + b.name)); }
+  hasThumb(id) { return !!this.thumbsDir && fs.existsSync(path.join(this.thumbsDir, id + '.jpg')); }
+  libraryList() { return this.library().map(({ id, name, size, folder, subs, mtime }) => ({ id, name, size, folder, subs, mtime, thumb: this.hasThumb(id) })).sort((a, b) => (a.folder + a.name).localeCompare(b.folder + b.name)); }
 
 
   emit(e) {
@@ -143,7 +145,7 @@ class ShareServer {
     }
   }
   removeFile(id) { this.files.delete(id); }
-  list() { return [...this.files.values()].map(({ id, name, size, subs }) => ({ id, name, size, subs })); }
+  list() { return [...this.files.values()].map(({ id, name, size, subs }) => ({ id, name, size, subs, thumb: this.hasThumb(id) })); }
 
   secureUrls() {
     return this.httpsPort ? lanAddresses().map((ip) => `https://${ip}:${this.httpsPort}/${this.token}/`) : [];
@@ -256,6 +258,10 @@ class ShareServer {
       res.writeHead(200, { 'Content-Type': 'application/x-x509-ca-cert', 'Content-Disposition': 'attachment; filename="MovieShare-CA.crt"' });
       return res.end(this.caPem);
     }
+    if (req.method === 'GET' && route === 'thumb' && /^[a-f0-9]{10}$/.test(parts[2] || '') && this.hasThumb(parts[2])) {
+      res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'max-age=3600' });
+      return fs.createReadStream(path.join(this.thumbsDir, parts[2] + '.jpg')).pipe(res);
+    }
     if (req.method === 'GET' && route === 'ping') { res.writeHead(204); return res.end(); }
     if (req.method === 'GET' && route === 'library') {
       if (url.searchParams.get('refresh')) this._libAt = 0;
@@ -276,6 +282,7 @@ class ShareServer {
     const headers = {
       'Content-Type': type,
       'Accept-Ranges': 'bytes',
+      'Access-Control-Allow-Origin': '*',
       'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(f.name)}`
     };
     let start = 0, end = f.size - 1, status = 200;

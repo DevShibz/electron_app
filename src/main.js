@@ -23,6 +23,7 @@ async function createWindow() {
   saveCfg(cfg0);
   share = new ShareServer({
     token: cfg0.token,
+    thumbsDir: path.join(app.getPath('userData'), 'thumbs'),
     pairCode: cfg0.pair,
     receiveDir: path.join(app.getPath('downloads'), 'MovieShare'),
     onEvent: (e) => win && !win.isDestroyed() && win.webContents.send('transfer', e)
@@ -47,6 +48,12 @@ ipcMain.handle('pick-library', async () => {
   const r = await dialog.showOpenDialog(win, { properties: ['openDirectory'], defaultPath: share.libDir || undefined });
   if (!r.canceled && r.filePaths[0]) { share.setLibrary(r.filePaths[0]); saveCfg({ ...readCfg(), libraryDir: r.filePaths[0] }); }
   return state();
+});
+ipcMain.handle('save-thumb', (_e, id, dataUrl) => {
+  if (!/^[a-f0-9]{10}$/.test(id) || !/^data:image\/jpeg;base64,/.test(dataUrl)) return false;
+  fs.mkdirSync(share.thumbsDir, { recursive: true });
+  fs.writeFileSync(path.join(share.thumbsDir, id + '.jpg'), Buffer.from(dataUrl.split(',')[1], 'base64'));
+  return true;
 });
 ipcMain.handle('refresh', () => { share.setLibrary(share.libDir); return state(); });
 ipcMain.handle('open-library', () => share.libDir && shell.openPath(share.libDir));

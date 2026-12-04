@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0f1115">
+<meta name="theme-color" content="#141414">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -10,8 +10,7 @@
 <title>Movie Share</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-:root{--bg:#0f1115;--card:#1a1d24;--line:#262b36;--tx:#eef0f5;--mut:#8a93a3;--blue:#3b82f6;--green:#10b981;--red:#ef4444}
-@media (prefers-color-scheme:light){:root{--bg:#f4f5f8;--card:#fff;--line:#e3e5ea;--tx:#111;--mut:#667085}}
+:root{--bg:#141414;--card:#1f1f1f;--line:#2e2e2e;--tx:#eef0f5;--mut:#8a93a3;--blue:#e50914;--green:#10b981;--red:#ef4444}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--tx);
  padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
@@ -51,6 +50,28 @@ input.s{width:100%;padding:12px 14px;font-size:16px;border-radius:12px;border:1p
 .acc>summary .fn{flex:1;min-width:0;word-break:break-word}
 .acc>summary .cnt{color:var(--mut);font-size:13px;font-weight:500;background:var(--bg);border-radius:10px;padding:2px 9px}
 .accb{padding:10px 0 0 12px;margin-left:8px;border-left:2px solid var(--line)}
+.logo{color:#e50914;font-weight:900;letter-spacing:.08em;font-size:clamp(18px,5vw,24px)}
+#lib{padding:0 0 40px}.pad{padding:0 16px}
+#hero{position:relative;min-height:min(62vw,380px);background-size:cover;background-position:center;display:flex;align-items:flex-end;margin-bottom:6px}
+#hero::after{content:'';position:absolute;inset:0;background:linear-gradient(to bottom,#14141400 35%,#141414cc 75%,#141414)}
+#hero .ht{position:relative;z-index:1;padding:16px;width:100%}
+#hero h2{margin:0 0 4px;font-size:clamp(22px,7vw,34px);font-weight:800;text-shadow:0 2px 8px #000a;word-break:break-word}
+#hero .hm{color:#d0d0d0;font-size:13px;margin-bottom:12px}
+.hb{display:flex;gap:10px}
+.pw{background:#fff!important;color:#000!important}.gy{background:#6d6d6eb3!important}
+.rowt{display:flex;justify-content:space-between;align-items:baseline;margin:18px 16px 8px;font-size:17px;font-weight:700}
+.rowt small{color:var(--mut);font-weight:500;font-size:12px}
+.rail{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;padding:0 16px 6px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.rail::-webkit-scrollbar{display:none}
+.tile{flex:0 0 auto;width:min(46vw,210px);aspect-ratio:16/9;border-radius:8px;position:relative;overflow:hidden;background-size:cover;background-position:center;scroll-snap-align:start;cursor:pointer;transition:transform .2s}
+.tile:active{transform:scale(.96)}
+@media (hover:hover){.tile:hover{transform:scale(1.06);z-index:2;box-shadow:0 8px 24px #000a}}
+.tile .ini{position:absolute;inset:0;display:grid;place-items:center;font-size:34px;font-weight:800;color:#fff5}
+.tile .tt{position:absolute;left:0;right:0;bottom:0;padding:22px 8px 6px;background:linear-gradient(transparent,#000d);color:#fff;font-size:12px;font-weight:600;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.grid{display:flex;flex-wrap:wrap;gap:10px;padding:0 16px}.grid .tile{width:calc(50% - 5px)}
+@media (min-width:600px){.grid .tile{width:calc(33.3% - 7px)}}
+#sheet .dimg{height:180px;border-radius:12px;background-size:cover;background-position:center;display:grid;place-items:center;font-size:44px;font-weight:800;color:#fff6;margin-bottom:12px}
+#sheet .dbtns{display:flex;gap:10px;margin-top:14px}#sheet .dbtns .btn{flex:1}
 .grp{color:var(--mut);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin:16px 2px 8px}
 .empty{text-align:center;color:var(--mut);padding:40px 10px}
 #total{position:sticky;bottom:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-top:12px;display:none;font-size:14px}
@@ -71,14 +92,14 @@ input.s{width:100%;padding:12px 14px;font-size:16px;border-radius:12px;border:1p
 #toast.on{opacity:1}
 </style></head><body>
 <header><div class="wrap">
- <div class="top"><span>🎬 Movie Share</span>
+ <div class="top"><span class="logo">MOVIE SHARE</span>
   <span class="tr"><button class="sm" id="inst" hidden>📲 Install</button><button class="sm" id="rf">↻ Refresh</button><span class="dot" id="conn">● Connected</span></span></div>
  <div class="tabs"><div class="tab on" data-t="lib">🎬 Library</div><div class="tab" data-t="get">⬇ Shared</div><div class="tab" data-t="send">⬆ To PC</div></div>
 </div></header>
 <div class="wrap">
  <div class="pane on" id="lib">
-  <input class="s" id="lq" type="search" placeholder="Search library…" autocomplete="off">
-  <div id="pref"></div>
+  <div id="hero"></div>
+  <div class="pad"><input class="s" id="lq" type="search" placeholder="Search movies…" autocomplete="off"><div id="pref"></div></div>
   <div id="llist"></div>
  </div>
  <div class="pane" id="get">
@@ -129,34 +150,45 @@ function movieCard(f){
 function cards(items,q){
   return items.filter(function(f){return f.name.toLowerCase().indexOf(q)>-1}).map(movieCard).join('');
 }
-// Library: folders as accordions (nested), movies inside
-var openF={};
-function buildTree(items,q){
-  var root={name:'',kids:{},movies:[],n:0};
-  items.forEach(function(f){
-    if(f.name.toLowerCase().indexOf(q)<0)return;
-    var n=root;root.n++;
-    if(f.folder)f.folder.split(' / ').forEach(function(part){
-      if(!n.kids[part])n.kids[part]={name:part,kids:{},movies:[],n:0};
-      n=n.kids[part];n.n++});
-    n.movies.push(f)});
-  return root;
+// ---------- Netflix-style library: hero + rows (one per folder) ----------
+function hue(s){var x=0;for(var i=0;i<s.length;i++)x=(x*31+s.charCodeAt(i))%360;return x}
+function nice(n){return n.replace(/\.[^.]+$/,'').replace(/[._]+/g,' ').trim()}
+function ini(n){return nice(n).split(/\s+/).slice(0,2).map(function(w){return w.charAt(0)}).join('').toUpperCase()}
+function bgOf(f){return f.thumb?'background-image:url(thumb/'+f.id+')':'background:linear-gradient(135deg,hsl('+hue(f.name)+',55%,34%),hsl('+((hue(f.name)+40)%360)+',60%,14%))'}
+function tile(f){return '<div class="tile" data-d="'+f.id+'" style="'+bgOf(f)+'">'+(f.thumb?'':'<span class="ini">'+esc(ini(f.name))+'</span>')+'<div class="tt">'+esc(nice(f.name))+'</div></div>'}
+function rail(title,items,sub){return '<div class="rowt"><span>'+esc(title)+'</span><small>'+(sub||items.length+' movies')+'</small></div><div class="rail">'+items.map(tile).join('')+'</div>'}
+function libView(){
+  var q=$('lq').value.toLowerCase(),hero=$('hero');
+  if(q){hero.style.display='none';
+    var m=lib.filter(function(f){return f.name.toLowerCase().indexOf(q)>-1});
+    return m.length?'<div class="grid">'+m.map(tile).join('')+'</div>':'<div class="empty">No match.</div>'}
+  if(!lib.length){hero.style.display='none';return '<div class="empty">Library is empty.<br>Choose a movies folder in the PC app.</div>'}
+  var recent=lib.slice().sort(function(a,b){return (b.mtime||0)-(a.mtime||0)});
+  var f=recent[0];hero.style.cssText='display:flex;'+bgOf(f);
+  hero.innerHTML='<div class="ht"><h2>'+esc(nice(f.name))+'</h2><div class="hm">'+fmt(f.size)+(f.subs&&f.subs.length?' · CC':'')+(f.folder?' · '+esc(f.folder):'')+'</div><div class="hb"><button class="btn pw" data-hp="'+f.id+'">▶ Play</button><button class="btn gy" data-d="'+f.id+'">ⓘ Info</button></div></div>';
+  var out=rail('🔥 Recently added',recent.slice(0,12),'');
+  var g={};lib.forEach(function(x){var k=x.folder||'Movies';(g[k]=g[k]||[]).push(x)});
+  Object.keys(g).sort().forEach(function(k){out+=rail(k,g[k].sort(function(a,b){return a.name.localeCompare(b.name)}))});
+  return out;
 }
-function treeHtml(node,path,q){
-  var out='';
-  Object.keys(node.kids).sort().forEach(function(k){
-    var c=node.kids[k],p=path+'/'+k;
-    out+='<details class="acc" data-k="'+esc(p)+'"'+((q||openF[p])?' open':'')+'><summary><span class="fn">📁 '+esc(k)+'</span><span class="cnt">'+c.n+'</span></summary><div class="accb">'+treeHtml(c,p,q)+'</div></details>'});
-  return out+node.movies.map(movieCard).join('');
+function byId(id){return files.concat(lib).filter(function(x){return x.id===id})[0]}
+function openDetail(id){
+  var f=byId(id);if(!f)return;
+  $('sheet').innerHTML='<div class="dimg" style="'+bgOf(f)+'">'+(f.thumb?'':esc(ini(f.name)))+'</div><h4>'+esc(nice(f.name))+'</h4>'
+   +'<div class="size">'+fmt(f.size)+(f.folder?' · 📁 '+esc(f.folder):'')+(f.subs&&f.subs.length?' · CC '+f.subs.length:'')+'</div>'
+   +'<div class="dbtns"><button class="btn pw" id="dp">▶ Play</button><a class="btn gy" href="file/'+f.id+'" download>⬇ Save</a></div>';
+  $('sheetbg').style.display='block';requestAnimationFrame(function(){$('sheet').className='on'});
+  $('dp').onclick=function(){closeSheet();play(f)};
 }
-document.addEventListener('toggle',function(e){var d=e.target;if(d.classList&&d.classList.contains('acc'))openF[d.dataset.k]=d.open},true);
+document.addEventListener('click',function(e){
+  var hp=e.target.closest&&e.target.closest('[data-hp]');if(hp){play(byId(hp.dataset.hp));return}
+  var d=e.target.closest&&e.target.closest('[data-d]');if(d)openDetail(d.dataset.d)});
 function draw(){
   var h=cards(files,$('q').value.toLowerCase());
   $('list').innerHTML=h||'<div class="empty">'+(files.length?'No match.':'No files shared yet.<br>Add movies in the PC app.')+'</div>';
-  var lq=$('lq').value.toLowerCase(),hl=treeHtml(buildTree(lib,lq),'',lq);
-  $('llist').innerHTML=hl||'<div class="empty">'+(lib.length?'No match.':'Library is empty.<br>Choose a movies folder in the PC app.')+'</div>';
+  $('llist').innerHTML=libView();
   document.querySelectorAll('[data-p]').forEach(function(b){b.onclick=function(){
-    play(files.concat(lib).filter(function(x){return x.id===b.dataset.p})[0])}});
+    play(byId(b.dataset.p))}});
 }
 $('q').oninput=draw;$('lq').oninput=draw;
 
